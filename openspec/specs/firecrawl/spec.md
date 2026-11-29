@@ -109,7 +109,7 @@ shared Valkey. This release SHALL NOT add a Redis workload or change the Valkey 
 
 The API SHALL listen only inside the cluster on 3002, with no Ingress and no published surface. It
 SHALL run with `USE_DB_AUTHENTICATION=false`, so a scrape needs no API key, and SHALL pass
-`/v0/health/liveness` and `/v0/health/readiness`. No model-provider, Supabase or Bull credential
+`/health/liveness` and `/health/readiness`. No model-provider, Supabase or Bull credential
 SHALL be mounted.
 
 #### Scenario: An unauthenticated scrape succeeds
