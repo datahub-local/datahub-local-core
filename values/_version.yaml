@@ -70,7 +70,7 @@ helm_chart_version:
   garage:
     ref: garage-helm/garage
     repository: https://datahub-local.github.io/garage-helm
-    version: 1.0.0
+    version: 1.1.0
   headlamp:
     ref: headlamp/headlamp
     repository: https://kubernetes-sigs.github.io/headlamp
