@@ -86,7 +86,7 @@ helm_chart_version:
   kube-prometheus-stack:
     ref: prometheus-community/kube-prometheus-stack
     repository: https://prometheus-community.github.io/helm-charts
-    version: 93.4.1
+    version: 93.11.1
   litellm-helm:
     ref: ghcr.io/berriai/litellm-helm
     repository: oci://ghcr.io/berriai
@@ -102,11 +102,11 @@ helm_chart_version:
   polaris:
     ref: polaris/polaris
     repository: https://downloads.apache.org/polaris/helm-chart
-    version: 1.9.0
+    version: 1.9.1
   ollama:
     ref: ollama/ollama
     repository: https://otwld.github.io/ollama-helm
-    version: 1.95.0
+    version: 1.96.0
   open-webui:
     ref: open-webui/open-webui
     repository: https://helm.openwebui.com
@@ -118,11 +118,11 @@ helm_chart_version:
   redpanda:
     ref: redpanda/redpanda
     repository: https://charts.redpanda.com
-    version: 26.2.6
+    version: 26.3.1
   robusta:
     ref: robusta/robusta
     repository: https://robusta-charts.storage.googleapis.com
-    version: 0.54.0
+    version: 0.55.0
   # servarr:
   #   ref: datahub-local/servarr
   #   repository: https://datahub-local.github.io/servarr
@@ -158,7 +158,7 @@ helm_chart_version:
   valkey:
     ref: groundhog2k/valkey
     repository: https://groundhog2k.github.io/helm-charts
-    version: 2.3.5
+    version: 2.4.2
   velero:
     ref: vmware-tanzu/velero
     repository: https://vmware-tanzu.github.io/helm-charts
