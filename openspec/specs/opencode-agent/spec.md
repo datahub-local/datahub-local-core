@@ -97,8 +97,8 @@ cluster-specific values the image cannot know.
 
 `LITELLM_BASE_URL` SHALL name the `data` release's LiteLLM `/v1` endpoint and `LITELLM_API_KEY`
 SHALL come from `litellm-auth-credentials` by reference. The default model SHALL be
-`litellm/opencode-go/deepseek-v4.1-flash`, supplied as `OPENCODE_MODEL`, and the `reviewer`
-subagent SHALL use `litellm/opencode-go/glm-5.3-flash`, supplied as `OPENCODE_REVIEW_MODEL`, so a
+`litellm/deepseek-v4.1-flash`, supplied as `OPENCODE_MODEL`, and the `reviewer`
+subagent SHALL use `litellm/glm-5.3-flash`, supplied as `OPENCODE_REVIEW_MODEL`, so a
 reviewer change is a values edit and a rollout rather than an image rebuild.
 
 #### Scenario: Only litellm models are selectable

@@ -17,9 +17,8 @@ db:
     usernameKey: user
     passwordKey: password
 
-# The proxy's provider keys, master key and salt come from an ExternalSecret in
-# datahub-local-secrets. Clients authenticate with the same master key, delivered
-# to them separately as litellm-auth-credentials.
+# Provider keys and the master key come from an ExternalSecret in
+# datahub-local-secrets; clients authenticate with the same master key.
 masterkeySecretName: litellm-provider-credentials
 masterkeySecretKey: LITELLM_MASTER_KEY
 
@@ -34,8 +33,8 @@ extraEnvVars:
         name: valkey-admin-credentials
         key: password
 
-# Admin UI SSO against Dex. The "litellm" client must be registered in Dex with
-# this callback: https://data-litellm.<gateway_hostname>/sso/callback
+# Admin UI SSO via Dex; the "litellm" client must allow the callback
+# https://data-litellm.<gateway_hostname>/sso/callback.
 envVars:
   PROXY_BASE_URL: "https://data-litellm.{{ .StateValues.gateway_hostname }}"
   GENERIC_CLIENT_ID: "litellm"
@@ -45,16 +44,13 @@ envVars:
   GENERIC_USERINFO_ENDPOINT: "https://security-dex.{{ .StateValues.gateway_hostname }}/dex/userinfo"
   GENERIC_SCOPE: "openid profile email groups"
   GENERIC_USER_ID_ATTRIBUTE: "sub"
-  # The UI still ships a username/password form; this makes /ui jump straight
-  # into the Dex flow so that form is never reachable.
+  # Keeps the UI's own username/password form unreachable.
   AUTO_REDIRECT_UI_LOGIN_TO_SSO: "true"
-  # Makes the pricing plugin on the extraResources ConfigMap importable; see
-  # proxy_config.litellm_settings.callbacks.
+  # Makes the pricing plugin importable; see callbacks below.
   PYTHONPATH: "/etc/litellm-plugins"
 
-# The chart mounts nothing but its own config.yaml, so the pricing plugin arrives
-# as an extraResources ConfigMap and these mount it where PYTHONPATH points; the
-# chart has a field for each of the three, so no Deployment patch is needed.
+# The chart mounts only its own config.yaml, so the pricing plugin arrives as a
+# ConfigMap; the chart has fields for the volume and the mount.
 volumes:
   - name: opencode-pricing
     configMap:
@@ -69,12 +65,8 @@ extraResources:
     metadata:
       name: "{{ $pricingConfigMap }}"
       annotations:
-        # The chart mounts these volumes on the migration Job too, and that Job is
-        # an ArgoCD PreSync hook that would otherwise mount the ConfigMap before
-        # the sync creates it and park the whole app in ContainerCreating. As a
-        # PreSync hook in wave -1 the ConfigMap exists first; the cost is that
-        # ArgoCD treats it as a hook (re-applied every sync, deleted first under
-        # the default BeforeHookCreation policy) rather than a tracked resource.
+        # The migration Job also mounts this volume and is a PreSync hook, so the
+        # ConfigMap has to exist first: PreSync at wave -1, re-applied each sync.
         argocd.argoproj.io/hook: PreSync
         argocd.argoproj.io/sync-wave: "-1"
     data:
@@ -89,59 +81,30 @@ proxy_config:
         model: ollama/qwen3.5:4b
         api_base: http://{{ .Values.release_name }}-data-ollama:11434
 
-    # --- OpenCode Go ---
-    # OpenAI-compatible but not a LiteLLM native provider, so each model goes
-    # through the openai/ prefix with an explicit api_base. Ids are the ones in
-    # https://opencode.ai/zen/go/v1/models.
-    # Go rejects requests without an x-opencode-session header (400
-    # MissingSessionID); clients pointed at the proxy do not send one and LiteLLM
-    # strips client headers, so inject a fixed id here.
-    # These are custom aliases, so LiteLLM has no cost-map entry; without a pin,
-    # /model/info reports a null token limit. Pin it on every entry anyway:
-    # LiteLLM repeats it on /v1/models, which is where OpenCode's LiteLLM plugin
-    # reads max_input_tokens and max_output_tokens. OpenCode's
-    # openai-compatible provider never reads /model/info, so it keeps its own
-    # 200000/32000 default for a model declared by hand.
-    # Cost is not billed per token - Go is a flat subscription - but spend left at
-    # 0 made the dashboard count the primary model's traffic as free while the
-    # OpenRouter fallback hop showed a real number, so the spend panels read as if
-    # every call had failed over. The rates are not pinned here: the cost map
-    # LiteLLM loads at boot carries an opencode_go/* row for each of these models,
-    # and the extraResources plugin below copies them onto the openai/<id> keys
-    # these entries dispatch as, so the figure is a value-consumed estimate that
-    # follows the map rather than an invoice, and is comparable to the OpenRouter
-    # entry.
-    # /model/info reports no capability flags either, and the OpenCode LiteLLM
-    # plugin classifies a model without supports_vision as text-only, so the
-    # client refuses to attach an image ("this model has no image input") even
-    # though the provider takes one. Verified 2026-10-16 with a three-stripe
-    # PNG: every flagged entry below names the stripes correctly, both direct
-    # and through this proxy. glm-5.3 is the exception and stays unflagged - it
-    # answers 400 "This model does not support image inputs".
-    # Clients also grew a Responses API path (POST /v1/responses here), and the
-    # openai/ handler forwards that verbatim to {api_base}/responses - where Go
-    # serves deepseek-v4.1-flash and nothing else. Probed 2026-10-18 against the
-    # gateway with the real key: glm-5.3, glm-5.3-flash, kimi-k3, qwen3.8-flash
-    # and qwen3.8-max all answer that endpoint 400 ModelProtocolUnsupported
-    # ("Model does not support this protocol"), while the same ids on
-    # /chat/completions answer 200. So every Go entry except deepseek-v4.1-flash
-    # carries use_chat_completions_api, which makes LiteLLM translate a Responses
-    # request into a chat one instead of 400ing the caller's fallback hop.
-    - model_name: opencode-go/glm-5.3-flash
+    # --- OpenCode Go (default route for every chat model) ---
+    # Not a native LiteLLM provider: dispatch through openai/ with an explicit
+    # api_base. Ids are from https://opencode.ai/zen/go/v1/models.
+    # Models are exposed under their bare id; the openrouter/* entries below are
+    # fallback hops only.
+    # Go rejects a request without x-opencode-session and LiteLLM strips client
+    # headers, so each entry injects a fixed one.
+    # The token limits are pinned because these aliases have no cost-map row, so
+    # /model/info would report null and OpenCode reads /v1/models.
+    # Spend is priced by the opencode_pricing plugin: Go is a flat subscription,
+    # but a 0 makes the spend panels read as if every call had failed over.
+    # supports_vision is what lets the OpenCode client attach an image; glm-5.3
+    # really does reject image input, so it stays unflagged.
+    # Only Go's deepseek serves /responses, so every other entry sets
+    # use_chat_completions_api and has a Responses call translated to /chat.
+    - model_name: glm-5.3-flash
       litellm_params:
         model: openai/glm-5.3-flash
         api_base: https://opencode.ai/zen/go/v1
         api_key: os.environ/OPENCODE_GO_API_KEY
         extra_headers:
           x-opencode-session: ses_datahub-local-litellm
-        # This model always thinks and rejects reasoning_effort=none ([1210] "This model
-        # always engages in thinking and cannot be disabled"), which is exactly what the
-        # Pi composer sends, so as a fallback it could never serve the caller the chain
-        # exists for. Probed 2026-10-16: with that parameter the unit answers 400 and the
-        # router falls through to OpenRouter, in both the streaming and non-streaming
-        # shape. Dropped for this hop only - the primary honours it, which is how the
-        # gateway's reasoning is kept off the bill. [UNVERIFIED] whether the drop makes
-        # this hop succeed.
+        # Always thinks and rejects reasoning_effort=none, which the Pi composer
+        # sends, so the parameter is dropped here rather than answered with 400.
         additional_drop_params:
           - reasoning_effort
         use_chat_completions_api: true
@@ -149,7 +112,7 @@ proxy_config:
         max_input_tokens: {{ $maxInputTokens }}
         max_output_tokens: {{ $maxOutputTokens }}
         supports_vision: true
-    - model_name: opencode-go/glm-5.3
+    - model_name: glm-5.3
       litellm_params:
         model: openai/glm-5.3
         api_base: https://opencode.ai/zen/go/v1
@@ -160,7 +123,7 @@ proxy_config:
       model_info:
         max_input_tokens: {{ $maxInputTokens }}
         max_output_tokens: {{ $maxOutputTokens }}
-    - model_name: opencode-go/kimi-k3
+    - model_name: kimi-k3
       litellm_params:
         model: openai/kimi-k3
         api_base: https://opencode.ai/zen/go/v1
@@ -172,7 +135,7 @@ proxy_config:
         max_input_tokens: {{ $maxInputTokens }}
         max_output_tokens: {{ $maxOutputTokens }}
         supports_vision: true
-    - model_name: opencode-go/deepseek-v4.1-flash
+    - model_name: deepseek-v4.1-flash
       litellm_params:
         model: openai/deepseek-v4.1-flash
         api_base: https://opencode.ai/zen/go/v1
@@ -183,7 +146,7 @@ proxy_config:
         max_input_tokens: {{ $maxInputTokens }}
         max_output_tokens: {{ $maxOutputTokens }}
         supports_vision: true
-    - model_name: opencode-go/qwen3.8-flash
+    - model_name: qwen3.8-flash
       litellm_params:
         model: openai/qwen3.8-flash
         api_base: https://opencode.ai/zen/go/v1
@@ -195,7 +158,7 @@ proxy_config:
         max_input_tokens: {{ $maxInputTokens }}
         max_output_tokens: {{ $maxOutputTokens }}
         supports_vision: true
-    - model_name: opencode-go/qwen3.8-max
+    - model_name: qwen3.8-max
       litellm_params:
         model: openai/qwen3.8-max
         api_base: https://opencode.ai/zen/go/v1
@@ -207,7 +170,7 @@ proxy_config:
         max_input_tokens: {{ $maxInputTokens }}
         max_output_tokens: {{ $maxOutputTokens }}
         supports_vision: true
-    - model_name: opencode-go/minimax-m3
+    - model_name: minimax-m3
       litellm_params:
         model: openai/minimax-m3
         api_base: https://opencode.ai/zen/go/v1
@@ -220,9 +183,9 @@ proxy_config:
         max_output_tokens: {{ $maxOutputTokens }}
         supports_vision: true
 
-    # --- OpenRouter (chat) ---
-    # Same model as the opencode-go entry, second source. Reasoning model: a
-    # small max_tokens is spent on reasoning and comes back with empty content.
+    # --- OpenRouter (chat, fallback hops only) ---
+    # Same models as above on a second provider. Reasoning model: a small
+    # max_tokens is spent on reasoning and comes back with empty content.
     - model_name: openrouter/deepseek/deepseek-v4.1-flash
       litellm_params:
         model: openrouter/deepseek/deepseek-v4.1-flash
@@ -232,12 +195,7 @@ proxy_config:
         max_output_tokens: {{ $maxOutputTokens }}
         supports_vision: true
 
-    # The glm entries' last hop: the same model as opencode-go/glm-5.3-flash on
-    # a different provider, because OpenCode Go meters one shared window and a
-    # fallback inside that window is not a fallback (2026-11-26, a weekly limit
-    # failed a writer turn outright). The Pi composer sends reasoning_effort=none,
-    # which OpenRouter's GLM rejects, so the hop drops it and takes the
-    # provider's own default.
+    # OpenRouter's GLM also rejects reasoning_effort=none, so the hop drops it.
     - model_name: openrouter/z-ai/glm-5.3-flash
       litellm_params:
         model: openrouter/z-ai/glm-5.3-flash
@@ -250,11 +208,8 @@ proxy_config:
         supports_vision: true
 
     # --- OpenRouter (image generation) ---
-    # All but gemini-3.1-flash-image are absent from /chat/completions, which is
-    # the only route LiteLLM's openrouter/ image handler posts to. OpenRouter's
-    # unified Image API also answers on /images/generations with an OpenAI-shaped
-    # body, so reach all four through the openai/ handler and an explicit
-    # api_base. Call them on /v1/images/generations, not /v1/chat/completions.
+    # These answer on /images/generations but not /chat/completions, so reach
+    # them through openai/ with an explicit api_base.
     - model_name: openrouter/openai/gpt-image-2.5-sunburst
       litellm_params:
         model: openai/openai/gpt-image-2.5-sunburst
@@ -292,9 +247,8 @@ proxy_config:
       port: 6379
       db: 2
       password: os.environ/REDIS_PASSWORD
-    # drop_params strips OpenRouter's non-OpenAI image params (resolution,
-    # aspect_ratio, output_format, provider.options). Expose the Image API
-    # verbatim for callers that need them.
+    # drop_params strips the image params below; this passes OpenRouter's Image
+    # API through verbatim for callers that need them.
     pass_through_endpoints:
       - path: "/openrouter/images"
         target: "https://openrouter.ai/api/v1/images"
@@ -304,60 +258,31 @@ proxy_config:
   litellm_settings:
     # Providers reject kwargs they do not know; let LiteLLM drop them instead.
     drop_params: true
-    # Mounts /metrics. Without a callback the proxy never mounts it, so a scrape
-    # falls through to the auth middleware and 401s. The mounted app is public.
+    # Without a callback LiteLLM never mounts /metrics and a scrape 401s.
     success_callback: ["prometheus"]
-    # Boot hook that prices the opencode-go entries from the image's own cost map;
-    # see the extraResources ConfigMap above. The callbacks list must name an
-    # instance, and a module that fails to import aborts startup instead of
-    # silently leaving every opencode-go call at 0.
+    # Prices the Go entries from the image's cost map; must name an instance, and
+    # a failed import aborts startup rather than silently billing 0.
     callbacks:
       - opencode_pricing.proxy_handler_instance
-    # OpenCode Go hangs rather than refusing when a model is unhealthy, and this
-    # setting defaults to 600s - so a dead primary parked every caller for ten
-    # minutes before the chain below was even tried, and an n8n model node
-    # retries five times on top of that: one LinkedIn Image Creator run spent 51
-    # minutes failing that way (execution 10751, 2026-09-14). 30s is far past a
-    # healthy completion here - glm answers in ~1s, ollama in ~6s - so it only
-    # ever fires on a hang, and turns an outage into a fallback.
+    # Go hangs rather than refusing when unhealthy and the default is 600s; 30s is
+    # well past a healthy completion, so it only fires on a hang.
     request_timeout: 30
-    # The fleet's primary model is deepseek-v4.1-flash; when it errors at the
-    # provider (rate limit, outage, bad gateway) the router retries against
-    # glm-5.3-flash instead of failing the run. That hop costs nothing extra -
-    # same OpenCode Go subscription - but it is also the same host, key and
-    # x-opencode-session, so a provider-level failure takes both out at once:
-    # on 2026-09-14 deepseek hung and glm answered InternalServerError in the
-    # same run. The last hop is therefore OpenRouter, an independent path to the
-    # same model, and the only one of the three that is paid per token. The glm
-    # entries name it as their own last hop too: on 2026-11-26 a weekly OpenCode
-    # Go limit failed a writer turn outright because glm-5.3 had no fallback at
-    # all, and a hop back into the same subscription would have hit the wall
-    # again.
+    # Only the same model on another provider: a drained Go window should surface
+    # the provider's 429, not be answered by a weaker tier. glm-5.3 and minimax-m3
+    # have no OpenRouter entry, so they carry no fallback at all.
     fallbacks:
-      - opencode-go/deepseek-v4.1-flash:
-          - opencode-go/glm-5.3-flash
+      - deepseek-v4.1-flash:
           - openrouter/deepseek/deepseek-v4.1-flash
-      - opencode-go/glm-5.3-flash:
+      - glm-5.3-flash:
           - openrouter/z-ai/glm-5.3-flash
-      - opencode-go/glm-5.3:
-          - openrouter/z-ai/glm-5.3-flash
-      - opencode-go/minimax-m3:
-          - opencode-go/glm-5.3-flash
     # New SSO users default to proxy_admin; without this LiteLLM falls back to
     # internal_user_viewer.
     default_internal_user_params:
       user_role: proxy_admin
 
-  # `request_timeout` above is a per-read timeout, and for a streaming call that means
-  # the gap between chunks - so it is the only timeout a stream ever gets. A streaming
-  # caller is not rescued by the fallback chain below: stream_with_fallbacks re-raises
-  # the provider's own error once any content has reached the client, so a primary that
-  # emits a sentence and then stalls ends that call outright, with no substitution.
-  # Patience is the recovery mechanism for a stream, so a stream gets its own longer
-  # read timeout and the caller retries; the 30s stays for everything that does not
-  # stream, where the fallback chain does fire. Measured 2026-10-16: a 30s stall killed
-  # nine consecutive composer attempts, no composition was authored, the artifact fetch
-  # answered 404, and one article lost its animation (Visual Studio run 13648).
+  # request_timeout is a per-read timeout, so for a stream it is the only one and
+  # stream_with_fallbacks cannot substitute once content has arrived; a stream gets
+  # more patience and the caller retries.
   router_settings:
     stream_timeout: 120
 
@@ -366,12 +291,10 @@ resources:
     cpu: 200m
     memory: 1Gi
   limits:
-    # The litellm-database image bundles prisma and spikes well past 1Gi while
-    # loading the router; the chart itself recommends 4Gi.
+    # Prisma spikes well past 1Gi while loading the router; upstream suggests 4Gi.
     memory: 4Gi
 
-# /metrics/ requires a bearer token; the chart's ServiceMonitor scrapes it
-# unauthenticated, so it is patched with bearerTokenSecret in
-# values/_kustomize.yaml.gotmpl.
+# /metrics/ requires a bearer token, so the ServiceMonitor is patched with
+# bearerTokenSecret in values/_kustomize.yaml.gotmpl.
 serviceMonitor:
   enabled: true

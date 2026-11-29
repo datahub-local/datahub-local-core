@@ -238,7 +238,7 @@ the environment and `config.yaml` renders into a ConfigMap. The GitHub token SHA
 ### Requirement: The model path is the cluster LiteLLM endpoint
 
 The agent SHALL use a custom provider with `base_url` pointing at LiteLLM's `/v1` endpoint, the key
-from `OPENAI_API_KEY`, and model alias `opencode-go/deepseek-v4.1-flash`. It SHALL NOT call a public
+from `OPENAI_API_KEY`, and model alias `deepseek-v4.1-flash`. It SHALL NOT call a public
 model API directly.
 
 #### Scenario: A turn is served by LiteLLM
