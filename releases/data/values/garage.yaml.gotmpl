@@ -259,10 +259,18 @@ extraResources:
       policyTypes:
         - Ingress
       ingress:
-        # Traefik is hostNetwork, so its source is the node address, not a pod.
+        # Traefik is hostNetwork. On the same node it arrives from the node
+        # address; from another node the CNI masquerades it to that node's
+        # pod-CIDR network address.
         - from:
             - ipBlock:
                 cidr: 192.168.31.0/24
+            - ipBlock:
+                cidr: 10.42.4.0/32
+            - ipBlock:
+                cidr: 10.42.5.0/32
+            - ipBlock:
+                cidr: 10.42.7.0/32
           ports:
             - protocol: TCP
               port: 8080
