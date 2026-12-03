@@ -41,6 +41,9 @@
       {"url": "https://duckdb.org/feed.xml", "title": "DuckDB Blog"},
       {"url": "https://www.starburst.io/blog/rss.xml", "title": "Starburst / Trino Blog"}
     ],
+    "Personal": [
+      {"url": "https://www.alvsanand.com/feed_rss_created.xml", "title": "Alvaro Santos - Personal Blog"}
+    ],
     "AI": [
       {"url": "https://simonwillison.net/atom/everything/", "title": "Simon Willison"},
       {"url": "https://karpathy.github.io/feed.xml", "title": "Andrej Karpathy"},
