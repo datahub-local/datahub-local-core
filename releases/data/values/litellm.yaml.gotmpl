@@ -89,7 +89,8 @@ proxy_config:
     # Go rejects a request without x-opencode-session and LiteLLM strips client
     # headers, so each entry injects a fixed one.
     # The token limits are pinned because these aliases have no cost-map row, so
-    # /model/info would report null and OpenCode reads /v1/models.
+    # /model/info would report null and OpenCode reads /v1/models. `max_tokens` is
+    # the total the proxy checks, so it is the sum of the input and output caps.
     # Spend is priced by the opencode_pricing plugin: Go is a flat subscription,
     # but a 0 makes the spend panels read as if every call had failed over.
     # supports_vision is what lets the OpenCode client attach an image; glm-5.3
@@ -111,6 +112,7 @@ proxy_config:
       model_info:
         max_input_tokens: {{ $maxInputTokens }}
         max_output_tokens: {{ $maxOutputTokens }}
+        max_tokens: {{ add $maxInputTokens $maxOutputTokens }}
         supports_vision: true
     - model_name: glm-5.3
       litellm_params:
@@ -123,6 +125,7 @@ proxy_config:
       model_info:
         max_input_tokens: {{ $maxInputTokens }}
         max_output_tokens: {{ $maxOutputTokens }}
+        max_tokens: {{ add $maxInputTokens $maxOutputTokens }}
     - model_name: kimi-k3
       litellm_params:
         model: openai/kimi-k3
@@ -134,6 +137,7 @@ proxy_config:
       model_info:
         max_input_tokens: {{ $maxInputTokens }}
         max_output_tokens: {{ $maxOutputTokens }}
+        max_tokens: {{ add $maxInputTokens $maxOutputTokens }}
         supports_vision: true
     - model_name: deepseek-v4.1-flash
       litellm_params:
@@ -145,6 +149,7 @@ proxy_config:
       model_info:
         max_input_tokens: {{ $maxInputTokens }}
         max_output_tokens: {{ $maxOutputTokens }}
+        max_tokens: {{ add $maxInputTokens $maxOutputTokens }}
         supports_vision: true
     - model_name: qwen3.8-flash
       litellm_params:
@@ -157,6 +162,7 @@ proxy_config:
       model_info:
         max_input_tokens: {{ $maxInputTokens }}
         max_output_tokens: {{ $maxOutputTokens }}
+        max_tokens: {{ add $maxInputTokens $maxOutputTokens }}
         supports_vision: true
     - model_name: qwen3.8-max
       litellm_params:
@@ -169,6 +175,7 @@ proxy_config:
       model_info:
         max_input_tokens: {{ $maxInputTokens }}
         max_output_tokens: {{ $maxOutputTokens }}
+        max_tokens: {{ add $maxInputTokens $maxOutputTokens }}
         supports_vision: true
     - model_name: minimax-m3
       litellm_params:
@@ -181,6 +188,7 @@ proxy_config:
       model_info:
         max_input_tokens: {{ $maxInputTokens }}
         max_output_tokens: {{ $maxOutputTokens }}
+        max_tokens: {{ add $maxInputTokens $maxOutputTokens }}
         supports_vision: true
 
     # --- OpenRouter (chat, fallback hops only) ---
@@ -193,6 +201,7 @@ proxy_config:
       model_info:
         max_input_tokens: {{ $maxInputTokens }}
         max_output_tokens: {{ $maxOutputTokens }}
+        max_tokens: {{ add $maxInputTokens $maxOutputTokens }}
         supports_vision: true
 
     # OpenRouter's GLM also rejects reasoning_effort=none, so the hop drops it.
@@ -205,6 +214,7 @@ proxy_config:
       model_info:
         max_input_tokens: {{ $maxInputTokens }}
         max_output_tokens: {{ $maxOutputTokens }}
+        max_tokens: {{ add $maxInputTokens $maxOutputTokens }}
         supports_vision: true
 
     # --- OpenRouter (image generation) ---
