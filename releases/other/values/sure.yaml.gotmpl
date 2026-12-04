@@ -1,0 +1,294 @@
+# https://github.com/bjw-s-labs/helm-charts/blob/main/charts/library/common/values.yaml
+
+defaultPodOptions:
+  securityContext:
+    runAsUser: 1000
+    runAsGroup: 1000
+    fsGroup: 1000
+
+env: &railsEnv
+  SELF_HOSTED: "true"
+  RAILS_ASSUME_SSL: "true"
+  RAILS_FORCE_SSL: "false"
+  RAILS_SERVE_STATIC_FILES: "true"
+  RAILS_LOG_TO_STDOUT: "true"
+  APP_DOMAIN: "other-sure.{{ .StateValues.gateway_hostname }}"
+  ALLOWED_HOSTS: "other-sure.{{ .StateValues.gateway_hostname }}"
+  ONBOARDING_STATE: closed
+  AUTH_LOCAL_LOGIN_ENABLED: "false"
+  AUTH_LOCAL_ADMIN_OVERRIDE_ENABLED: "true"
+  AUTH_JIT_MODE: link_only
+  OIDC_ISSUER: "https://security-dex.{{ .StateValues.gateway_hostname }}/dex"
+  OIDC_CLIENT_ID: "sure"
+  OIDC_CLIENT_SECRET: "{{ .StateValues.security_github_client_secret }}"
+  OIDC_REDIRECT_URI: "https://other-sure.{{ .StateValues.gateway_hostname }}/auth/openid_connect/callback"
+  DB_HOST: "{{ .Values.release_name }}-data-cloudnative-pg-cluster-18-rw.data.svc.cluster.local"
+  DB_PORT: "5432"
+  POSTGRES_DB: "{{ .StateValues.postgres_extra_databases.sure }}"
+  POSTGRES_USER:
+    valueFrom:
+      secretKeyRef:
+        name: postgresql-admin-credentials
+        key: user
+  POSTGRES_PASSWORD:
+    valueFrom:
+      secretKeyRef:
+        name: postgresql-admin-credentials
+        key: password
+  SECRET_KEY_BASE:
+    valueFrom:
+      secretKeyRef:
+        name: sure-credentials
+        key: secret-key-base
+  REDIS_URL:
+    valueFrom:
+      secretKeyRef:
+        name: sure-redis
+        key: url
+
+controllers:
+  main:
+    strategy: Recreate
+    annotations:
+      reloader.stakater.com/auto: "true"
+      argocd.argoproj.io/sync-options: Replace=true
+    pod:
+      labels:
+        backup.velero.io/custom-backup-daily-fs: "true"
+      annotations:
+        backup.velero.io/backup-volumes: data
+    containers:
+      main:
+        image:
+          repository: ghcr.io/we-promise/sure
+          tag: '{{ range $key,$value := .StateValues.container_image_version }}{{ if (eq $key "ghcr.io/we-promise/sure") }}{{ $value }}{{ end }}{{ end }}'
+        env:
+          <<: *railsEnv
+        resources:
+          requests:
+            memory: 256Mi
+            cpu: 100m
+          limits:
+            memory: 1Gi
+            cpu: "1"
+        probes:
+          liveness:
+            enabled: true
+            custom: true
+            spec:
+              httpGet:
+                path: /up
+                port: 3000
+              initialDelaySeconds: 30
+              periodSeconds: 30
+              timeoutSeconds: 5
+              failureThreshold: 3
+          readiness:
+            enabled: true
+            custom: true
+            spec:
+              httpGet:
+                path: /up
+                port: 3000
+              initialDelaySeconds: 10
+              periodSeconds: 10
+              timeoutSeconds: 5
+              failureThreshold: 3
+          startup:
+            enabled: true
+            custom: true
+            spec:
+              httpGet:
+                path: /up
+                port: 3000
+              periodSeconds: 5
+              timeoutSeconds: 5
+              failureThreshold: 60
+      worker:
+        image:
+          repository: ghcr.io/we-promise/sure
+          tag: '{{ range $key,$value := .StateValues.container_image_version }}{{ if (eq $key "ghcr.io/we-promise/sure") }}{{ $value }}{{ end }}{{ end }}'
+        command:
+          - /bin/sh
+          - -c
+        args:
+          - >-
+            until curl -sf http://localhost:3000/up >/dev/null; do sleep 2; done;
+            exec bundle exec sidekiq
+        env:
+          <<: *railsEnv
+        resources:
+          requests:
+            memory: 128Mi
+            cpu: 50m
+          limits:
+            memory: 512Mi
+            cpu: 500m
+        probes:
+          liveness:
+            enabled: true
+            custom: true
+            spec:
+              exec:
+                command:
+                  - pgrep
+                  - -f
+                  - sidekiq
+              initialDelaySeconds: 30
+              periodSeconds: 30
+              failureThreshold: 3
+
+  bootstrap:
+    type: job
+    annotations:
+      argocd.argoproj.io/hook: PostSync
+      argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+    serviceAccount:
+      identifier: bootstrap
+    pod:
+      automountServiceAccountToken: true
+    initContainers:
+      wait-for-sure:
+        image:
+          repository: ghcr.io/we-promise/sure
+          tag: '{{ range $key,$value := .StateValues.container_image_version }}{{ if (eq $key "ghcr.io/we-promise/sure") }}{{ $value }}{{ end }}{{ end }}'
+        command:
+          - /bin/sh
+          - -c
+        args:
+          - until curl -sf http://{{ .Values.release_name }}-other-sure:3000/up >/dev/null; do sleep 2; done
+    containers:
+      main:
+        image:
+          repository: ghcr.io/we-promise/sure
+          tag: '{{ range $key,$value := .StateValues.container_image_version }}{{ if (eq $key "ghcr.io/we-promise/sure") }}{{ $value }}{{ end }}{{ end }}'
+        command:
+          - ./bin/rails
+          - runner
+          - /scripts/bootstrap.rb
+        env:
+          <<: *railsEnv
+          SURE_BASE_URL: "http://{{ .Values.release_name }}-other-sure.other.svc.cluster.local:3000"
+          SURE_ACCOUNTS:
+            valueFrom:
+              secretKeyRef:
+                name: sure-credentials
+                key: accounts.json
+          SURE_CATEGORIES:
+            valueFrom:
+              secretKeyRef:
+                name: sure-credentials
+                key: categories.json
+          SURE_OWNER_EMAIL:
+            valueFrom:
+              secretKeyRef:
+                name: sure-credentials
+                key: owner-email
+          SURE_OWNER_PASSWORD:
+            valueFrom:
+              secretKeyRef:
+                name: sure-credentials
+                key: owner-password
+        resources:
+          requests:
+            memory: 128Mi
+            cpu: 50m
+          limits:
+            memory: 512Mi
+            cpu: 500m
+      kubectl:
+        image:
+          repository: alpine/k8s
+          tag: '{{ range $key,$value := .StateValues.container_image_version }}{{ if (eq $key "alpine/k8s") }}{{ $value }}{{ end }}{{ end }}'
+        command:
+          - /bin/sh
+          - -c
+        args:
+          - >-
+            for i in $(seq 1 300); do [ -f /out/.done ] && break; sleep 2; done;
+            [ -f /out/.done ] || exit 1;
+            kubectl create secret generic finance-sure -n data
+            --from-file=/out/base_url --from-file=/out/api_key
+            --from-file=/out/accounts.json --from-file=/out/categories.json
+            --dry-run=client -o yaml | kubectl apply -n data -f -
+        env:
+          HOME: /tmp
+        resources:
+          requests:
+            memory: 32Mi
+            cpu: 10m
+          limits:
+            memory: 128Mi
+            cpu: 100m
+
+serviceAccount:
+  bootstrap:
+    forceRename: '{{ .Values.release_name }}-other-sure-bootstrap'
+
+configMaps:
+  bootstrap:
+    enabled: true
+    includeInChecksum: false
+    data:
+      bootstrap.rb: |
+        {{- readFile "../files/scripts/sure/bootstrap.rb" | nindent 8 }}
+
+persistence:
+  data:
+    enabled: true
+    type: persistentVolumeClaim
+    storageClass: longhorn
+    accessMode: ReadWriteOnce
+    size: 10Gi
+    advancedMounts:
+      main:
+        main:
+          - path: /rails/storage
+        worker:
+          - path: /rails/storage
+  bootstrap-scripts:
+    enabled: true
+    type: configMap
+    identifier: bootstrap
+    advancedMounts:
+      bootstrap:
+        main:
+          - path: /scripts
+  out:
+    enabled: true
+    type: emptyDir
+    advancedMounts:
+      bootstrap:
+        main:
+          - path: /out
+        kubectl:
+          - path: /out
+
+service:
+  main:
+    controller: main
+    ports:
+      http:
+        port: 3000
+
+rawResources:
+  main:
+    manifest:
+      apiVersion: traefik.io/v1alpha1
+      kind: IngressRoute
+      metadata:
+        annotations:
+          gethomepage.dev/enabled: "true"
+          gethomepage.dev/name: "Sure"
+          gethomepage.dev/group: "Other"
+          gethomepage.dev/icon: "sure"
+          gethomepage.dev/href: "https://other-sure.{{ .Values.gateway_hostname }}"
+      spec:
+        entryPoints:
+          - websecure
+        routes:
+          - match: Host(`other-sure.{{ .Values.gateway_hostname }}`)
+            kind: Rule
+            services:
+              - name: "{{ .Values.release_name }}-other-sure"
+                port: http

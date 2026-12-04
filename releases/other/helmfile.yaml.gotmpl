@@ -48,12 +48,12 @@ releases:
     version: '{{ (.StateValues.helm_chart_version | get "app-template").version }}'
     values:
       - values/omni_tools.yaml.gotmpl
-  - name: "{{ .Values.release_name }}-other-actualbudget"
+  - name: "{{ .Values.release_name }}-other-sure"
     namespace: other
     chart: '{{ (.StateValues.helm_chart_version | get "app-template").ref }}'
     version: '{{ (.StateValues.helm_chart_version | get "app-template").version }}'
     values:
-      - values/actualbudget.yaml.gotmpl
+      - values/sure.yaml.gotmpl
   - name: "{{ .Values.release_name }}-other"
     namespace: other
     chart: "."
