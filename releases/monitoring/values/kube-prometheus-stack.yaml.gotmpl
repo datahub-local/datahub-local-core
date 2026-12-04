@@ -317,8 +317,12 @@ prometheus-node-exporter:
         requests:
           cpu: 100m
           memory: 100Mi
+      # The chart deep-merges the sidecar's securityContext into its default
+      # containerSecurityContext, which sets allowPrivilegeEscalation: false;
+      # Kubernetes rejects that alongside privileged.
       securityContext:
         privileged: true
+        allowPrivilegeEscalation: true
 
   sidecarVolumeMount:
     - name: collector-textfiles
