@@ -280,11 +280,9 @@ kube-state-metrics:
                     path: [status, costEstimate, amountMicro]
 
 prometheus-node-exporter:
-  # The filesystem excludes are the chart default: extraArgs replaces it
-  # wholesale, so re-check them on a chart bump.
+  # Added after the chart's defaultArgs, which already carry the filesystem
+  # excludes; repeating one is a startup error in node-exporter.
   extraArgs:
-    - --collector.filesystem.mount-points-exclude=^/(dev|proc|sys|run/containerd/.+|var/lib/docker/.+|var/lib/kubelet/.+)($|/)
-    - --collector.filesystem.fs-types-exclude=^(autofs|binfmt_misc|bpf|cgroup2?|configfs|debugfs|devpts|devtmpfs|fusectl|hugetlbfs|iso9660|mqueue|nsfs|overlay|proc|procfs|pstore|rpc_pipefs|securityfs|selinuxfs|squashfs|sysfs|tracefs|erofs)$
     - --collector.textfile.directory=/var/lib/node_exporter
     # unit-include keeps this from emitting ~1k series per node; the nut,
     # containerd and chrony units it used to select left with the NAS.
