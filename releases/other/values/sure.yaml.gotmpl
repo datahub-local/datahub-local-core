@@ -1,6 +1,7 @@
 # https://github.com/bjw-s-labs/helm-charts/blob/main/charts/library/common/values.yaml
 
 defaultPodOptions:
+  automountServiceAccountToken: false
   securityContext:
     runAsUser: 1000
     runAsGroup: 1000
@@ -49,6 +50,8 @@ env: &railsEnv
 controllers:
   main:
     strategy: Recreate
+    serviceAccount:
+      identifier: default
     annotations:
       reloader.stakater.com/auto: "true"
       argocd.argoproj.io/sync-options: Replace=true
@@ -222,6 +225,8 @@ controllers:
             cpu: 100m
 
 serviceAccount:
+  default:
+    enabled: true
   bootstrap:
     forceRename: '{{ .Values.release_name }}-other-sure-bootstrap'
 
