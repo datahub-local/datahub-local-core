@@ -10,9 +10,10 @@
 - [x] 1.3 In `datahub-local-secrets`, add `other` to the `namespaces` list of
       `postgresql-admin-credentials` (it currently serves `automation`, `data`
       and `media`). Add `sure-credentials` to `other` with a generated
-      `SECRET_KEY_BASE`, the owner email, a break-glass password, and the account
-      alias and category-name config the bootstrap Job materialises. Add
-      `sure-redis` with the composed Valkey URL on logical db 2.
+      `SECRET_KEY_BASE`, the owner email, the owner's Dex user id (the
+      `userID` Dex pins for that static user), and the account alias and
+      category-name config the bootstrap Job materialises. Add `sure-redis` with
+      the composed Valkey URL on logical db 2.
 - [x] 1.4 In `datahub-local-secrets`, remove `finance-actual` and the
       `finance-sure` placeholder. The bootstrap Job owns `finance-sure`, so a
       later secrets sync cannot overwrite the generated API key.
@@ -58,12 +59,12 @@
 - [ ] 4.2 Delete the pod and confirm the claim reattaches and uploaded files
       survive; confirm the CNPG backup lists the `sure` database and Velero
       lists the claim.
-- [ ] 4.3 Confirm the Job created one family, one `super_admin` user, one
-      account per alias, the categories, the `finance-sync` key, and
-      `finance-sure` with `base_url`, `api_key`, `accounts.json` and
-      `categories.json`. Then follow the OIDC button and link the account with the
-      local break-glass password; the next SSO login needs no password step, and
-      the break-glass local login is super-admin-only.
+- [ ] 4.3 Confirm the Job created one family, one passwordless `super_admin`
+      user, its linked `openid_connect` identity, one account per alias, the
+      categories, the `finance-sync` key, and `finance-sure` with `base_url`,
+      `api_key`, `accounts.json` and `categories.json`. Then follow the OIDC
+      button and confirm the app opens the family with no password and no link
+      form, and that the login page offers no local form.
 - [ ] 4.4 Confirm no provider or bank connection is linked to any Sure
       account, and leave it that way.
 - [ ] 4.5 Call `GET /api/v1/transactions` with the generated key and confirm it

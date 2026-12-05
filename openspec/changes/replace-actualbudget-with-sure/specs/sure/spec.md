@@ -98,11 +98,11 @@ owns the entrypoint.
 ### Requirement: A bootstrap job seeds the instance and the finance secret
 
 On an instance with no users, a PostSync Job SHALL create exactly one family and
-one user from the owner email and password in `sure-credentials`, with the
-`super_admin` role, so the instance ships with onboarding closed and SSO-only
-from the first boot. The Job SHALL wait for the web Service to answer `/up`
-before running, so the schema exists. The owner email SHALL be the email the Dex
-identity reports, so the first SSO login can link to this account.
+one passwordless user from the owner email in `sure-credentials`, with the
+`super_admin` role, and link it to the Dex identity, so the instance ships with
+onboarding closed and SSO-only from the first boot. The Job SHALL wait for the web Service to answer `/up`
+before running, so the schema exists. The owner email and the Dex user id SHALL match
+the Dex identity, so the first SSO login resolves to this account.
 
 The same Job SHALL materialise the finance sync's runtime state from
 `sure-credentials`: one `Depository` account per alias in `accounts.json` and one
@@ -116,12 +116,12 @@ The Job SHALL be idempotent: when the user, an account, a category or the active
 API key already exists it reuses it, and a later run writes the same Secret and
 creates nothing.
 
-#### Scenario: The first sync creates the owner and the finance state
+#### Scenario: The first sync creates the owner, its identity, and the finance state
 
 - **WHEN** the release is synced against an empty database
-- **THEN** the Job creates one family, one active `super_admin` user, one account
-  per configured alias, one category per configured name and one active
-  `finance-sync` key
+- **THEN** the Job creates one family, one active passwordless `super_admin`
+  user, one linked Dex identity, one account per configured alias, one category
+  per configured name and one active `finance-sync` key
 - **AND** it writes `finance-sure` in `data` with `base_url`, `api_key`,
   `accounts.json` and `categories.json`
 
@@ -142,41 +142,33 @@ creates nothing.
 - **THEN** `finance-sure` carries the four keys the finance DAG references
 - **AND** the account and category maps resolve every configured alias and name
 
-### Requirement: Login is Dex OIDC with a local super-admin break-glass
+### Requirement: Login is Dex OIDC only
 
 Sure SHALL register the Dex static client `sure` with the redirect
 `https://other-sure.<gateway_hostname>/auth/openid_connect/callback`, and the
-login page SHALL offer OpenID Connect. A Dex identity SHALL be linkable only to
-the account the bootstrap Job created, never create a second family. Local login
-SHALL be disabled for everyone except a super admin, and onboarding SHALL be
-closed so no additional family can be created from the login page.
+login page SHALL offer OpenID Connect. The owner account SHALL have no local
+password: the bootstrap Job SHALL pre-create the OIDC identity for the Dex user
+in `sure-credentials.owner-dex-user-id`, so the first login needs neither a link
+form nor a password. Local login SHALL be disabled, including the super-admin
+override, and onboarding SHALL be closed so no additional family can be created
+locally or through SSO.
 
-#### Scenario: The owner links the Dex identity
+#### Scenario: The owner signs in through Dex
 
-- **WHEN** the owner follows the OpenID Connect button and Dex returns an
-  identity whose email matches the bootstrap user
-- **THEN** the link form accepts the local break-glass password
-- **AND** the app opens that family
+- **WHEN** the owner follows the OpenID Connect button and Dex returns the
+  pre-linked identity
+- **THEN** the app opens that family without a password, link form, or
+  confirmation step
 
-#### Scenario: Dex signs a linked owner in
+#### Scenario: No local login form is offered
 
-- **WHEN** the owner follows the OpenID Connect button after linking
-- **THEN** the app opens that family without another password step
+- **WHEN** an unauthenticated client opens the login page
+- **THEN** it offers OpenID Connect only, and the password form is absent
 
-#### Scenario: A non-admin local login is refused
+#### Scenario: An unknown identity creates nothing
 
-- **WHEN** local login is disabled and a non-admin submits the password form
-- **THEN** the login is refused
-
-#### Scenario: The break-glass path works
-
-- **WHEN** local login is disabled and a super admin submits the local password
-- **THEN** the login succeeds
-
-#### Scenario: Onboarding is closed
-
-- **WHEN** onboarding is closed and an unknown identity tries to create a family
-- **THEN** the app does not create a second family
+- **WHEN** onboarding is closed and a Dex identity with no user is returned
+- **THEN** the app creates no family and refuses the login
 
 ### Requirement: The image is pinned to a multi-arch release
 

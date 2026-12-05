@@ -98,6 +98,6 @@ _None._
 - No Sure provider or bank connection, no paid data provider, no AI/LLM keys.
   The finance pipeline is the only writer.
 - No SMTP. Password resets and invites are not sent; the owner signs in with
-  Dex and keeps the local super-admin password as break-glass.
+  Dex and the account has no local password.
 - No mobile app, desktop app, MCP endpoint or backup sidecar. CNPG backups and
   Velero cover durability.

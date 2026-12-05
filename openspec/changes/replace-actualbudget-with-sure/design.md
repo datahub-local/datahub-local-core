@@ -42,7 +42,7 @@ its own releases.
 - One Sure instance at `other-sure.<gateway_hostname>`, in place of Actual
   Budget, with durable application data.
 - Exactly one writer to the budget: the finance pipeline.
-- Login through the existing Dex, with a break-glass local admin.
+- Login through the existing Dex only; the owner has no local password.
 - A rollout that cannot deadlock on a `ReadWriteOnce` volume.
 
 **Non-Goals:**
@@ -127,7 +127,7 @@ transaction API is idempotent.
 would drop Sure's queue too. Nothing in the cluster issues one; the alternative
 is an extra instance for every app that wants a queue.
 
-### 4 — Dex OIDC, a bootstrap Job, and a local super-admin break-glass
+### 4 — Dex OIDC only, and a bootstrap Job that owns first boot
 
 Sure registers a Dex static client `sure` with redirect
 `https://other-sure.<gateway_hostname>/auth/openid_connect/callback`, and reuses
@@ -161,15 +161,25 @@ compromised Sure image could create, but not read or update, another Secret in
 `data`. The alternatives were an operator copying values by hand or a Secret in
 Git that every sync would overwrite.
 
-The first OIDC login still asks to link the account: Sure only learns the Dex
-`uid` at that login, and `AUTH_JIT_MODE=link_only` shows the link form because a
-user with that email exists. The form authenticates the local password directly,
-so `AUTH_LOCAL_LOGIN_ENABLED=false` does not block it. That one confirmation is
-inherent to linking, not onboarding. `SURE_OWNER_EMAIL` must therefore match the
-Dex email.
+The owner has no local password. Sure's link form verifies one, so a passwordless
+user could never link at first login; instead the Job creates the `OidcIdentity`
+row itself, with `provider=openid_connect`, the Dex issuer, and the Dex subject.
+Sure matches SSO logins on `(provider, uid)`, so the first login lands on the
+family with no form at all.
 
-`AUTH_LOCAL_ADMIN_OVERRIDE_ENABLED=true` keeps the local password usable only by
-a super admin, which is the break-glass path if Dex is down.
+That subject is not the raw Dex user id: v2.46 encodes it as
+`base64url(proto3{user_id, conn_id})` in `server/tokens.GenSubject`. The Job
+derives it from `sure-credentials.owner-dex-user-id` and the `local` connector,
+the same value `values_security.yaml` pins for the owner in Dex, so the two
+cannot drift silently. If Dex changes that encoding, or the owner signs in
+through the GitHub connector instead of the local one, the subject differs and
+the login falls back to the link page, which cannot be completed without a
+password; the fix is to correct the user id and re-run the Job.
+
+`AUTH_JIT_MODE=link_only` and `ONBOARDING_STATE=closed` block both JIT and local
+signup, so nobody can create a second family; `AUTH_LOCAL_LOGIN_ENABLED=false`
+hides the password form, and the admin override is left at its default `false`
+so no password path exists at all.
 `RAILS_ASSUME_SSL=true` because Traefik terminates TLS, and
 `APP_DOMAIN`/`ALLOWED_HOSTS` name the single host so Rails' host check and any
 generated link agree.
@@ -202,8 +212,8 @@ depend on, and the worker does not otherwise need the migration lock.
 
 ### 6 — Secrets and the stable key
 
-`sure-credentials` carries `SECRET_KEY_BASE`, the owner email, the owner's
-break-glass password, and the account and category config the Job materialises;
+`sure-credentials` carries `SECRET_KEY_BASE`, the owner email, the owner's Dex
+user id, and the account and category config the Job materialises;
 the database credentials come from
 `postgresql-admin-credentials`, read through `secretKeyRef` the way Miniflux
 reads it. The Dex client secret is the shared `security_github_client_secret`
@@ -267,13 +277,15 @@ map live in `sure-credentials`, not in Git, and the Job materialises them. A new
 lake category needs the list updated; until then the sync leaves those rows
 uncategorised and reports them, so the gap is visible rather than silent.
 
-**[The owner email must match the Dex email.]** → With `link_only`, a different
-email leaves no user to link and the SSO login is refused. The email is in the
-same secret as the break-glass password, so the two are corrected together.
+**[The owner email and Dex user id must match the Dex user.]** → The Job
+pre-links the identity by `(provider, uid)`, so a different Dex user id, or a
+login through a different Dex connector, falls back to the link form. That form
+needs a local password the owner does not have, so the login dead-ends until the
+user id is corrected and the Job re-runs. Accepted: the alternative is a stored
+password, which this deployment deliberately does not have.
 
 **[No SMTP means no password reset or invite email.]** → Deliberate. The owner
-signs in through Dex; the local password is break-glass and stored in the
-secrets repo.
+signs in through Dex and the account has no local password to reset.
 
 **[Rules and categories are app-owned, and the API cannot create rules.]** →
 The pipeline sends a category id where it has a mapping and leaves the rest

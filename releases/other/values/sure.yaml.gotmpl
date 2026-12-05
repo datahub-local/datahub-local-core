@@ -17,7 +17,6 @@ env: &railsEnv
   ALLOWED_HOSTS: "other-sure.{{ .StateValues.gateway_hostname }}"
   ONBOARDING_STATE: closed
   AUTH_LOCAL_LOGIN_ENABLED: "false"
-  AUTH_LOCAL_ADMIN_OVERRIDE_ENABLED: "true"
   AUTH_JIT_MODE: link_only
   OIDC_ISSUER: "https://security-dex.{{ .StateValues.gateway_hostname }}/dex"
   OIDC_CLIENT_ID: "sure"
@@ -187,11 +186,11 @@ controllers:
               secretKeyRef:
                 name: sure-credentials
                 key: owner-email
-          SURE_OWNER_PASSWORD:
+          SURE_OWNER_DEX_USER_ID:
             valueFrom:
               secretKeyRef:
                 name: sure-credentials
-                key: owner-password
+                key: owner-dex-user-id
         resources:
           requests:
             memory: 128Mi
