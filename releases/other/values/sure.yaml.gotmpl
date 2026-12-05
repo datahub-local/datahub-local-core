@@ -45,6 +45,16 @@ env: &railsEnv
       secretKeyRef:
         name: sure-redis
         key: url
+  # The assistant and the background AI features call the in-cluster LiteLLM
+  # proxy; the http base URL is what keeps them off OpenAI's own endpoint.
+  OPENAI_ACCESS_TOKEN:
+    valueFrom:
+      secretKeyRef:
+        name: litellm-auth-credentials
+        key: OPENAI_API_KEY
+  OPENAI_URI_BASE: "http://{{ .Values.release_name }}-data-litellm.data.svc.cluster.local:4000/v1"
+  OPENAI_MODEL: "deepseek-v4.1-flash"
+  LLM_CONTEXT_WINDOW: "131072"
 
 controllers:
   main:
