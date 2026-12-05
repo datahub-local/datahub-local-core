@@ -186,8 +186,12 @@ signup, so nobody can create a second family; `AUTH_LOCAL_LOGIN_ENABLED=false`
 hides the password form, and the admin override is left at its default `false`
 so no password path exists at all.
 `RAILS_ASSUME_SSL=true` because Traefik terminates TLS, and
-`APP_DOMAIN`/`ALLOWED_HOSTS` name the single host so Rails' host check and any
-generated link agree.
+`APP_DOMAIN`/`ALLOWED_HOSTS` name the public host so Rails' host check and any
+generated link agree. `ALLOWED_HOSTS` must also list the in-cluster Service name
+(`<release>-other-sure.other.svc.cluster.local` and the short form), because the
+finance DAG calls the API on that host and Sure answers every other Host header
+with an empty `403`; `/up` is excluded from the check, which is why the probes
+and the bootstrap wait pass either way.
 
 *Alternatives considered.*
 

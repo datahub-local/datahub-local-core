@@ -14,7 +14,7 @@ env: &railsEnv
   RAILS_SERVE_STATIC_FILES: "true"
   RAILS_LOG_TO_STDOUT: "true"
   APP_DOMAIN: "other-sure.{{ .StateValues.gateway_hostname }}"
-  ALLOWED_HOSTS: "other-sure.{{ .StateValues.gateway_hostname }}"
+  ALLOWED_HOSTS: "other-sure.{{ .StateValues.gateway_hostname }},{{ .Values.release_name }}-other-sure,{{ .Values.release_name }}-other-sure.other.svc.cluster.local"
   ONBOARDING_STATE: closed
   AUTH_LOCAL_LOGIN_ENABLED: "false"
   AUTH_JIT_MODE: link_only

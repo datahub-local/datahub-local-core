@@ -108,8 +108,10 @@ The same Job SHALL materialise the finance sync's runtime state from
 `sure-credentials`: one `Depository` account per alias in `accounts.json` and one
 root category per name in `categories.json`, both matched by name; a `read_write`
 API key named `finance-sync`, reusing an active key with that name; and a
-`finance-sure` Secret in `data` holding the service URL, the API key and the two
-alias-to-UUID maps. It SHALL do so through a Role scoped to `finance-sure` and to
+`finance-sure` Secret in `data` holding the in-cluster service URL, the API key
+and the two alias-to-UUID maps. The release SHALL list that service host in
+`ALLOWED_HOSTS` beside the public name, because Rails' DNS-rebinding check
+rejects any other Host header and the DAG calls the service directly. It SHALL do so through a Role scoped to `finance-sure` and to
 Secret creation in `data`, and SHALL NOT print the password or the API key.
 
 The Job SHALL be idempotent: when the user, an account, a category or the active
@@ -141,6 +143,8 @@ creates nothing.
 - **WHEN** the Job completes
 - **THEN** `finance-sure` carries the four keys the finance DAG references
 - **AND** the account and category maps resolve every configured alias and name
+- **AND** a request to `base_url/api/v1/transactions` with the key answers `200`,
+  which also proves `ALLOWED_HOSTS` accepts the service host
 
 ### Requirement: Login is Dex OIDC only
 
