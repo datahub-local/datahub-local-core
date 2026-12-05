@@ -219,6 +219,10 @@ main:
     - name: backup
       emptyDir:
         sizeLimit: 100Mi
+    - name: alvsanand-deploykey
+      secret:
+        secretName: alvsanand-deploykey
+        defaultMode: 0400
 
   extraVolumeMounts: &extraVolumeMounts
     - name: n8n-config-scripts
@@ -229,6 +233,9 @@ main:
       readOnly: true
     - name: backup
       mountPath: /scratch
+    - name: alvsanand-deploykey
+      mountPath: /n8n-deploy-key
+      readOnly: true
 
   resources:
     requests:
