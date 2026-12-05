@@ -147,8 +147,9 @@ creates nothing.
 Sure SHALL register the Dex static client `sure` with the redirect
 `https://other-sure.<gateway_hostname>/auth/openid_connect/callback`, and the
 login page SHALL offer OpenID Connect. The owner account SHALL have no local
-password: the bootstrap Job SHALL pre-create the OIDC identity for the Dex user
-in `sure-credentials.owner-dex-user-id`, so the first login needs neither a link
+password: the bootstrap Job SHALL pre-create the OIDC identity for the Dex
+identity named by `sure-credentials.owner-dex-user-id` on the connector in
+`sure-credentials.owner-dex-connector`, so the first login needs neither a link
 form nor a password. Local login SHALL be disabled, including the super-admin
 override, and onboarding SHALL be closed so no additional family can be created
 locally or through SSO.

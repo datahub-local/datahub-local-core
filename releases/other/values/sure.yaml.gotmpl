@@ -191,6 +191,11 @@ controllers:
               secretKeyRef:
                 name: sure-credentials
                 key: owner-dex-user-id
+          SURE_OWNER_DEX_CONNECTOR:
+            valueFrom:
+              secretKeyRef:
+                name: sure-credentials
+                key: owner-dex-connector
         resources:
           requests:
             memory: 128Mi

@@ -141,7 +141,8 @@ Job (`sure-bootstrap`) with three steps:
 1. wait for the web Service's `/up`, so the schema exists;
 2. run `bin/rails runner` on a script that, inside one transaction, takes
    `User.lock_first_user_role!` and creates the owner's family and user (as
-   `super_admin` on an empty instance), then creates one `Depository` account per
+   `super_admin` on an empty instance) with no local password, clearing one an
+   earlier run left behind, then creates one `Depository` account per
    alias in `sure-credentials.accounts.json` (matched by name), every category in
    `sure-credentials.categories.json` (matched by name, with a palette colour and
    a suggested icon), and a `read_write` `ApiKey` named `finance-sync` (reused if
@@ -169,12 +170,16 @@ family with no form at all.
 
 That subject is not the raw Dex user id: v2.46 encodes it as
 `base64url(proto3{user_id, conn_id})` in `server/tokens.GenSubject`. The Job
-derives it from `sure-credentials.owner-dex-user-id` and the `local` connector,
-the same value `values_security.yaml` pins for the owner in Dex, so the two
-cannot drift silently. If Dex changes that encoding, or the owner signs in
-through the GitHub connector instead of the local one, the subject differs and
-the login falls back to the link page, which cannot be completed without a
-password; the fix is to correct the user id and re-run the Job.
+derives it from `sure-credentials.owner-dex-user-id` and
+`sure-credentials.owner-dex-connector`, which name the identity Dex reports for
+the owner when they sign in. Here that is the **GitHub** connector
+(`connector_id=github user_id=734567` in Dex's login log), because that is the
+credential the owner actually uses; the local static user is a different
+subject. Dex logs the pair on every login, so it is observable rather than
+guessed. If either value changes, or the owner signs in through a different
+connector, the subject differs and the login falls back to the link page, which
+cannot be completed without a password; the fix is to correct the pair from that
+log line and re-run the Job.
 
 `AUTH_JIT_MODE=link_only` and `ONBOARDING_STATE=closed` block both JIT and local
 signup, so nobody can create a second family; `AUTH_LOCAL_LOGIN_ENABLED=false`

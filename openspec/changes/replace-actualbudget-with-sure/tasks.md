@@ -10,9 +10,9 @@
 - [x] 1.3 In `datahub-local-secrets`, add `other` to the `namespaces` list of
       `postgresql-admin-credentials` (it currently serves `automation`, `data`
       and `media`). Add `sure-credentials` to `other` with a generated
-      `SECRET_KEY_BASE`, the owner email, the owner's Dex user id (the
-      `userID` Dex pins for that static user), and the account alias and
-      category-name config the bootstrap Job materialises. Add `sure-redis` with
+      `SECRET_KEY_BASE`, the owner email, the owner's Dex identity (the
+      connector and the user id Dex logs on login: `github` / `734567`), and the
+      account alias and category-name config the bootstrap Job materialises. Add `sure-redis` with
       the composed Valkey URL on logical db 2.
 - [x] 1.4 In `datahub-local-secrets`, remove `finance-actual` and the
       `finance-sure` placeholder. The bootstrap Job owns `finance-sure`, so a

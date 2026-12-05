@@ -19,7 +19,7 @@ end
 # Dex encodes the ID-token subject as base64url(proto3{user_id, conn_id})
 # (server/tokens.GenSubject); Sure stores that string as the identity uid and
 # matches SSO logins on it exactly.
-def dex_subject(user_id, connector = "local")
+def dex_subject(user_id, connector)
   body = [ 0x0a, user_id.bytesize ].pack("C2") + user_id +
          [ 0x12, connector.bytesize ].pack("C2") + connector
   [ body ].pack("m0").delete("=").tr("+/", "-_")
@@ -48,9 +48,19 @@ owner = ActiveRecord::Base.transaction do
   end
 end
 
+if owner.password_digest.present?
+  # An earlier bootstrap created this owner with a local password. The account is
+  # SSO-only, so the digest goes; the Dex identity below is the only credential.
+  owner.update_columns(password_digest: nil)
+  puts "cleared the owner's local password"
+end
+
 identity = owner.oidc_identities.find_or_initialize_by(
   provider: "openid_connect",
-  uid: dex_subject(ENV.fetch("SURE_OWNER_DEX_USER_ID"))
+  uid: dex_subject(
+    ENV.fetch("SURE_OWNER_DEX_USER_ID"),
+    ENV.fetch("SURE_OWNER_DEX_CONNECTOR")
+  )
 )
 identity.issuer = ENV.fetch("OIDC_ISSUER")
 identity.info = { email: owner.email } if identity.new_record?
