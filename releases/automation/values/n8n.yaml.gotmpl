@@ -136,6 +136,7 @@ main:
 
     node:
       function_allow_external: "*"
+      function_allow_builtin: "fs,path"
 
     custom:
       credentials_file: /n8n-secrets/credentials.json
@@ -219,10 +220,10 @@ main:
     - name: backup
       emptyDir:
         sizeLimit: 100Mi
-    - name: alvsanand-deploykey
+    - name: n8n-deploy-keys
       secret:
-        secretName: alvsanand-deploykey
-        defaultMode: 0400
+        secretName: n8n-deploy-keys
+        defaultMode: 0444
 
   extraVolumeMounts: &extraVolumeMounts
     - name: n8n-config-scripts
@@ -233,8 +234,8 @@ main:
       readOnly: true
     - name: backup
       mountPath: /scratch
-    - name: alvsanand-deploykey
-      mountPath: /n8n-deploy-key
+    - name: n8n-deploy-keys
+      mountPath: /n8n-deploy-keys
       readOnly: true
 
   resources:
