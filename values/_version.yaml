@@ -1,37 +1,37 @@
 container_image_version:
   ghcr.io/we-promise/sure: "2026.11.30"
-  g33kphr33k/musicgrabber: 4.6.1
-  ghcr.io/browserless/chromium: v2.64.4
+  g33kphr33k/musicgrabber: 4.7.0
+  ghcr.io/browserless/chromium: v2.65.0
   ghcr.io/c4illin/convertx: v0.20.0
   ghcr.io/civilblur/mazanoke: v1.1.7
   ghcr.io/containers/kubernetes-mcp-server: v0.1.3@sha256:6347155616c49c78512114500688b50d275ddde7597b6a38cefe6f40a8c42c16
-  ghcr.io/czlonkowski/n8n-mcp: 2.104.2@sha256:4473ab16c90c8b9da76b6ef25b888e5afe95e8109944eb0ccbdfb15a49a798c5
+  ghcr.io/czlonkowski/n8n-mcp: 2.106.0@sha256:890713719a0f39cf01d07995cbfded31f97426f7f6d488b3ba923f2aead56f2b
   ghcr.io/datahub-local/dagster-celery-k8s-oci: 1.11.8
   # Both images are published multi-arch (linux/amd64, linux/arm64); these are the
   # index digests, so the same pin schedules on either architecture. Keep the
   # `tag@sha256:…` shape the jsonata manager proposes bumps for.
-  ghcr.io/datahub-local/datahub-local-ai-opencode-adapter: main@sha256:36e2231b7611de4eee11f0d93e7a4376ea9c33be22e066b45ba57773c55b44ba
-  ghcr.io/datahub-local/mcp-opencode: main@sha256:f3b628b3595143bf03eab4863377123bc1a08dcfec99c9adb1711a2b8f25cd4c
+  ghcr.io/datahub-local/datahub-local-ai-opencode-adapter: main@sha256:da6724e6ff742dd540dbf11679394b9b53b39097ca13bd6d763685e8d31045ac
+  ghcr.io/datahub-local/mcp-opencode: main@sha256:070f2efc2982c2f8a348b497ab5fbd3c337f2fa8f7b129a8add71286e8946b4b
   ghcr.io/datahub-local/node-exporter-textfiles: v202608211826
   ghcr.io/datahub-local/ollama-proxy: v202608300621
-  ghcr.io/firecrawl/firecrawl: 2.11.880@sha256:cb8c47bbeb759ebd16edd7f76425dadece8df79d104bd545e52c1b3382d2257d
+  ghcr.io/firecrawl/firecrawl: 2.11.900@sha256:c12694667c32a644f36bd195d2f856927bdf04d831eca8b07f8723fda47884e1
   # The MCP server image is amd64-only; the Deployment is pinned by a
   # MutatingAdmissionPolicy. The other Firecrawl images are multi-arch.
-  ghcr.io/firecrawl/firecrawl-mcp-server: v3.42.0@sha256:a4d75f3e9d23361dbc27d266502240c7576ed24fce5b14b0054e986aea662458
+  ghcr.io/firecrawl/firecrawl-mcp-server: v3.42.0@sha256:bf41a12edabf7200036050f1d233e61737ea77808b186a1d27cfbb05688c9890
   # PG17 + pg_cron + nuq.sql at initdb. Only `latest` is published, so the
   # digest is the pin; the queue is disposable and needs no backup.
-  ghcr.io/firecrawl/nuq-postgres: latest@sha256:d719b36160eac2fcbe16dc7e7360ddb9c82c40ea5da183d07bf4a755c6a0b2ae
+  ghcr.io/firecrawl/nuq-postgres: latest@sha256:ee267d9b736b15939c8306029d138ec98b38896bcdfb62f7aaa54f5118b61426
   ghcr.io/firecrawl/playwright-service: latest@sha256:227ce3d8059173925a5a0697c63a1e947662cca934a609151651f578774edd5d
-  ghcr.io/gethomepage/homepage: v2.8.0
+  ghcr.io/gethomepage/homepage: v2.9.1
   ghcr.io/github/github-mcp-server: v2.3.0@sha256:f8ee4dedc7d5c8cb32854ab91cc92a31c55a8a5510708cf8742e9f9427588ca6
   ghcr.io/headlamp-k8s/headlamp: v0.46.0
-  ghcr.io/miniflux/miniflux: 2.3.5
+  ghcr.io/miniflux/miniflux: 2.3.6
   ghcr.io/sharevb/it-tools: 2026.11.22
-  ghcr.io/tailscale/tailscale: v1.104.7
+  ghcr.io/tailscale/tailscale: v1.106.4
   ghcr.io/tuannvm/mcp-trino: 4.3.1@sha256:5ae7d6f845d3b2aa24dbbde7b783d5ffdb6a58070e54873033d4773e8417cf30
   iib0011/omni-tools: 0.7.0
-  alpine/k8s: 1.37.2
-  apache/polaris-admin-tool: 1.9.0
+  alpine/k8s: 1.37.3
+  apache/polaris-admin-tool: 1.9.1
   crystaldba/postgres-mcp: 0.3.0@sha256:dbbd346860d29f1543e991f30f3284bf4ab5f096d049ecc3426528f20b1b6e6b
   curlimages/curl: 8.23.0
   kopia/kopia: 20251215.0.232403
@@ -41,8 +41,8 @@ container_image_version:
   # The nginx-unprivileged tag, not the digest: the adapter release publishes no
   # nginx image, and Renovate tracks the tag through the docker datasource.
   nginxinc/nginx-unprivileged: 1.31.7-alpine
-  n8nio/n8n: 2.50.3
-  nousresearch/hermes-agent: v0.23.4
+  n8nio/n8n: 2.50.6
+  nousresearch/hermes-agent: v0.23.6
   python: "3.15"
   quay.io/argoprojlabs/mcp-for-argocd: v0.9.0@sha256:dffc6c719d8635be2d5f2c8ad1c0178540325da4b40da0b373307e12b4c48f86
   rclone/rclone: 1.76.0
@@ -78,7 +78,7 @@ helm_chart_version:
   hermes-agent:
     ref: ghcr.io/jyje/hermes-agent-helm/hermes-agent
     repository: oci://ghcr.io/jyje/hermes-agent-helm
-    version: 1.29.2
+    version: 1.30.0
   homepage:
     ref: jameswynn/homepage
     repository: https://jameswynn.github.io/helm-charts
