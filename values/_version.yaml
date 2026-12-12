@@ -1,39 +1,39 @@
 container_image_version:
-  ghcr.io/we-promise/sure: "2026.11.30"
-  g33kphr33k/musicgrabber: 4.7.0
-  ghcr.io/browserless/chromium: v2.65.0
+  ghcr.io/we-promise/sure: "2026.12.9"
+  g33kphr33k/musicgrabber: 4.7.1
+  ghcr.io/browserless/chromium: v2.66.0
   ghcr.io/c4illin/convertx: v0.20.0
   ghcr.io/civilblur/mazanoke: v1.1.7
-  ghcr.io/containers/kubernetes-mcp-server: v0.1.3@sha256:6347155616c49c78512114500688b50d275ddde7597b6a38cefe6f40a8c42c16
-  ghcr.io/czlonkowski/n8n-mcp: 2.106.0@sha256:890713719a0f39cf01d07995cbfded31f97426f7f6d488b3ba923f2aead56f2b
+  ghcr.io/containers/kubernetes-mcp-server: v0.2.0@sha256:2435ffc744a763df4df29369b222ff4dac98a23ac10493ecf464b7ececd483e0
+  ghcr.io/czlonkowski/n8n-mcp: 2.107.0@sha256:49625a01a19374adb79c14553e56d404bd22605bfccf3f4bc7128a0b841607a6
   ghcr.io/datahub-local/dagster-celery-k8s-oci: 1.11.8
   # Both images are published multi-arch (linux/amd64, linux/arm64); these are the
   # index digests, so the same pin schedules on either architecture. Keep the
   # `tag@sha256:…` shape the jsonata manager proposes bumps for.
-  ghcr.io/datahub-local/datahub-local-ai-opencode-adapter: main@sha256:da6724e6ff742dd540dbf11679394b9b53b39097ca13bd6d763685e8d31045ac
-  ghcr.io/datahub-local/mcp-opencode: main@sha256:070f2efc2982c2f8a348b497ab5fbd3c337f2fa8f7b129a8add71286e8946b4b
+  ghcr.io/datahub-local/datahub-local-ai-opencode-adapter: main@sha256:3cc2da1f31e32ec294223db2a7d961f08ad34e012337bf15ee626d4eefeb658d
+  ghcr.io/datahub-local/mcp-opencode: main@sha256:f2a00881b1f7cf64e682456c22d6adcbf2116ba5b072149ec70d5b610de9d54f
   ghcr.io/datahub-local/node-exporter-textfiles: v202608211826
   ghcr.io/datahub-local/ollama-proxy: v202608300621
-  ghcr.io/firecrawl/firecrawl: 2.11.900@sha256:c12694667c32a644f36bd195d2f856927bdf04d831eca8b07f8723fda47884e1
+  ghcr.io/firecrawl/firecrawl: 2.11.948@sha256:16fe513de78a4a42158ac2163ce8530db6015d0b60dcdb1852e9ff39a7a2cb68
   # The MCP server image is amd64-only; the Deployment is pinned by a
   # MutatingAdmissionPolicy. The other Firecrawl images are multi-arch.
-  ghcr.io/firecrawl/firecrawl-mcp-server: v3.42.0@sha256:bf41a12edabf7200036050f1d233e61737ea77808b186a1d27cfbb05688c9890
+  ghcr.io/firecrawl/firecrawl-mcp-server: v3.43.1@sha256:5f0c30781543a5bd6870aa38b3ab694fcd4bca2c32b6b5def5a16a1a28ca8b89
   # PG17 + pg_cron + nuq.sql at initdb. Only `latest` is published, so the
   # digest is the pin; the queue is disposable and needs no backup.
-  ghcr.io/firecrawl/nuq-postgres: latest@sha256:ee267d9b736b15939c8306029d138ec98b38896bcdfb62f7aaa54f5118b61426
+  ghcr.io/firecrawl/nuq-postgres: latest@sha256:c2e33ff3b8d462800132cb4d9d00ea0069fb046784a85b471293931386b35fc5
   ghcr.io/firecrawl/playwright-service: latest@sha256:227ce3d8059173925a5a0697c63a1e947662cca934a609151651f578774edd5d
-  ghcr.io/gethomepage/homepage: v2.9.1
+  ghcr.io/gethomepage/homepage: v2.10.0
   ghcr.io/github/github-mcp-server: v2.3.0@sha256:f8ee4dedc7d5c8cb32854ab91cc92a31c55a8a5510708cf8742e9f9427588ca6
   ghcr.io/headlamp-k8s/headlamp: v0.46.0
   ghcr.io/miniflux/miniflux: 2.3.6
   ghcr.io/sharevb/it-tools: 2026.11.22
-  ghcr.io/tailscale/tailscale: v1.106.4
+  ghcr.io/tailscale/tailscale: v1.106.5
   ghcr.io/tuannvm/mcp-trino: 4.3.1@sha256:5ae7d6f845d3b2aa24dbbde7b783d5ffdb6a58070e54873033d4773e8417cf30
   iib0011/omni-tools: 0.7.0
   alpine/k8s: 1.37.3
   apache/polaris-admin-tool: 1.9.1
   crystaldba/postgres-mcp: 0.3.0@sha256:dbbd346860d29f1543e991f30f3284bf4ab5f096d049ecc3426528f20b1b6e6b
-  curlimages/curl: 8.23.0
+  curlimages/curl: 8.24.0
   kopia/kopia: 20251215.0.232403
   # Only latest is published for these two, so the digest is the pin.
   mcp/grafana: latest@sha256:9362bcf6aa0e44e61f645b905cec03fb346a946a34a4dafecd7f3e28d3724014
@@ -41,14 +41,14 @@ container_image_version:
   # The nginx-unprivileged tag, not the digest: the adapter release publishes no
   # nginx image, and Renovate tracks the tag through the docker datasource.
   nginxinc/nginx-unprivileged: 1.31.7-alpine
-  n8nio/n8n: 2.50.6
+  n8nio/n8n: 2.50.9
   nousresearch/hermes-agent: v0.23.6
   python: "3.15"
-  quay.io/argoprojlabs/mcp-for-argocd: v0.9.0@sha256:dffc6c719d8635be2d5f2c8ad1c0178540325da4b40da0b373307e12b4c48f86
-  rclone/rclone: 1.76.0
+  quay.io/argoprojlabs/mcp-for-argocd: 0.9.1@sha256:93dd25194e0d34c4364deda3c907e39049d2023f84f262005359d529e46e0ff9
+  rclone/rclone: 1.76.1
   # Ubuntu publishes no stable version tag for this image; latest is the pin.
   ubuntu/squid: latest@sha256:6a097f68bae708cedbabd6188d68c7e2e7a38cedd05a176e1cc0ba29e3bbe029
-  valkey/valkey: 9.2.1
+  valkey/valkey: 9.2.2
   velero/velero-plugin-for-aws: v1.15.0
 helm_chart_version:
   airflow:
@@ -78,7 +78,7 @@ helm_chart_version:
   hermes-agent:
     ref: ghcr.io/jyje/hermes-agent-helm/hermes-agent
     repository: oci://ghcr.io/jyje/hermes-agent-helm
-    version: 1.30.0
+    version: 1.33.0
   homepage:
     ref: jameswynn/homepage
     repository: https://jameswynn.github.io/helm-charts
