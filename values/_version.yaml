@@ -150,7 +150,7 @@ helm_chart_version:
   sympozium:
     ref: sympozium/sympozium
     repository: https://deploy.sympozium.ai/charts
-    version: 0.13.0
+    version: 0.13.1
   trino:
     ref: trino/trino
     repository: https://trinodb.github.io/charts
