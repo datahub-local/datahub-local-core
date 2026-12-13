@@ -42,7 +42,7 @@ container_image_version:
   # nginx image, and Renovate tracks the tag through the docker datasource.
   nginxinc/nginx-unprivileged: 1.31.7-alpine
   n8nio/n8n: 3.5.6
-  nousresearch/hermes-agent: v0.23.6
+  nousresearch/hermes-agent: v1.0.1
   python: "3.15"
   quay.io/argoprojlabs/mcp-for-argocd: 0.9.1@sha256:93dd25194e0d34c4364deda3c907e39049d2023f84f262005359d529e46e0ff9
   rclone/rclone: 1.76.1
@@ -130,7 +130,7 @@ helm_chart_version:
   speedtest-exporter:
     ref: truecharts/speedtest-exporter
     repository: oci://oci.trueforge.org/truecharts
-    version: 15.1.4
+    version: 16.1.0
   spark-operator:
     ref: spark-operator/spark-operator
     repository: https://kubeflow.github.io/spark-operator
