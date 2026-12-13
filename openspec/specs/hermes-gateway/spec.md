@@ -4,7 +4,7 @@
 
 Run Hermes Agent as this cluster's chat-driven agent gateway: one Deployment in the `automation`
 namespace, sandboxed by gVisor and the restricted Pod Security profile, reachable only through an
-OIDC-gated dashboard, wired to one Slack channel and to the namespace's Sympozium MCP servers, with
+OIDC-gated gateway Webapp, wired to one Slack channel and to the namespace's Sympozium MCP servers, with
 in-cluster LiteLLM as the only model path and all state on a single Longhorn volume.
 
 ## Requirements
@@ -67,53 +67,6 @@ s6-overlay's init runs from it. One init container SHALL run as uid 0 solely to 
 - **THEN** the main container sets `readOnlyRootFilesystem: true`
 - **AND** `/run` and `/tmp` are the only writable memory-backed mounts besides `/opt/data`
 
-### Requirement: The only inbound surface is the OIDC-gated dashboard
-
-The release SHALL expose the chart's management dashboard through one Traefik `IngressRoute` at
-`automation-hermes.<gateway_hostname>`, backed by the release's Service on port 9119. It SHALL be the
-only listener bound off loopback: the chart's API server binds `127.0.0.1` only and the webhook
-receiver SHALL stay disabled. The dashboard SHALL authenticate
-against dex (`dashboard.auth.provider: oidc`, client `hermes`), because upstream fails closed without
-a provider, and SHALL set `public_url` and `trusted_proxies` so the callback origin matches the
-registered redirect URI and the session cookies are marked `Secure`.
-
-#### Scenario: The dashboard is the only route
-
-- **WHEN** cluster resources for the release are listed
-- **THEN** there is exactly one IngressRoute, pointing at the dashboard Service port
-- **AND** no listener other than the dashboard binds a non-loopback address
-
-#### Scenario: Sign-in goes through dex
-
-- **WHEN** the dashboard origin is opened without a session
-- **THEN** it redirects to the sign-in page and the callback returns through dex
-- **AND** `/api/env` and `/api/config` answer 401 unauthenticated
-
-#### Scenario: Nothing else reaches the pod
-
-- **WHEN** a connection to port 9119 arrives from an address outside Traefik's node network and the
-  pod CIDR
-- **THEN** the NetworkPolicy denies it
-
-#### Scenario: Every Traefik replica can reach the dashboard
-
-- **WHEN** Traefik on a node other than the one hosting the Pod forwards a request to port 9119
-- **THEN** the request is admitted, because a gVisor sandbox sees such a peer SNATed to the pod
-  network's gateway address rather than the node address
-
-### Requirement: The dex client names the dashboard callback
-
-The dex staticClient `hermes` SHALL list exactly the dashboard callback
-`https://automation-hermes.<gateway_hostname>/auth/callback` and SHALL reuse the shared client
-secret already used by the other dex clients. The dashboard SHALL read that secret from
-`HERMES_DASHBOARD_OIDC_CLIENT_SECRET`, never from `config.yaml`, which renders into a ConfigMap.
-
-#### Scenario: The callback is registered
-
-- **WHEN** dex is asked to complete a login started from the dashboard origin
-- **THEN** the callback URI matches the registered entry and the login completes
-- **AND** the client secret reaches the Pod only as an environment variable
-
 ### Requirement: Egress is DNS, LiteLLM, MCP, the egress proxy, and dex
 
 The chart's NetworkPolicy SHALL stay enabled and its `/spec/egress` list SHALL be replaced by a
@@ -123,10 +76,10 @@ merge would keep the public rule, so the patch replaces the list.
 
 Egress SHALL allow DNS to `kube-system`'s kube-dns, the `app.kubernetes.io/name: mcpserver` pods on
 8080, LiteLLM on 4000, the `security` egress proxy on 3128, and `192.168.31.0/24` on 443. That last
-rule is dex: the dashboard's OIDC issuer is published through Traefik, which runs hostNetwork, so
-the issuer hostname resolves to an RFC1918 node address that no Service selector can match.
-No rule SHALL allow a general public address. Ingress SHALL stay limited to the dashboard listener
-on 9119 from Traefik's node network and the pod CIDR.
+rule is dex: the Webapp's OIDC issuer is published through Traefik, which runs hostNetwork, so the
+issuer hostname resolves to an RFC1918 node address that no Service selector can match. No rule SHALL
+allow a general public address. Ingress SHALL stay limited to the Webapp listener on 9120 from
+Traefik's node network and the pod CIDR.
 
 The gateway SHALL set `HTTP_PROXY` and `HTTPS_PROXY` to the proxy Service and `NO_PROXY` to the
 cluster and gateway-host suffix, so LiteLLM, the MCP pods, the API server and dex bypass the proxy
@@ -151,7 +104,7 @@ while Slack, GitHub and PyPI go through it.
 
 #### Scenario: The OIDC issuer is reachable
 
-- **WHEN** the dashboard starts a login and fetches dex's discovery document
+- **WHEN** the Webapp starts a login and fetches dex's discovery document
 - **THEN** the request to the issuer hostname is allowed by the policy
 
 ### Requirement: MCP tools are the namespace's own Sympozium servers
@@ -331,8 +284,8 @@ its own `backups/` directory, so the hook does not nest archives.
 ### Requirement: Health is the supervised gateway service
 
 Liveness, readiness and startup SHALL probe the s6-supervised gateway service
-(`/command/s6-svstat /run/service/main-hermes`), and readiness SHALL additionally require the dashboard
-listener to answer on port 9119. `hermes gateway status` SHALL NOT be the probe: it is accurate but
+(`/command/s6-svstat /run/service/main-hermes`), and readiness SHALL additionally require the Webapp
+listener to answer on port 9120. `hermes gateway status` SHALL NOT be the probe: it is accurate but
 takes about 35 seconds inside this Pod, and it reports the process rather than channel connectivity,
 so nothing is lost by asking s6 directly.
 
@@ -340,3 +293,57 @@ so nothing is lost by asking s6 directly.
 
 - **WHEN** the supervised gateway service is down
 - **THEN** readiness fails
+
+### Requirement: The only inbound surface is the OIDC-gated gateway Webapp
+
+The release SHALL run the gateway's Webapp (`config.webapp.enabled: true`) on `0.0.0.0:9120` and
+expose it through one Traefik `IngressRoute` at `automation-hermes.<gateway_hostname>`, backed by the
+Service's named `webapp` port. The deprecated `hermes dashboard` listener SHALL stay off
+(`dashboard.enabled: false`), so no `HERMES_DASHBOARD` variable is rendered. The API server SHALL stay
+on `127.0.0.1` and the webhook receiver disabled, so the Webapp is the only off-loopback listener.
+
+#### Scenario: The Webapp is the only route
+
+- **WHEN** cluster resources for the release are listed
+- **THEN** there is exactly one IngressRoute, pointing at the Service's `webapp` port
+- **AND** no listener other than the Webapp binds a non-loopback address
+- **AND** the Deployment renders no `HERMES_DASHBOARD` environment variable
+
+#### Scenario: Nothing else reaches the pod
+
+- **WHEN** a connection to port 9120 arrives from an address outside Traefik's node network and the
+  pod CIDR
+- **THEN** the NetworkPolicy denies it
+
+#### Scenario: Every Traefik replica can reach the Webapp
+
+- **WHEN** Traefik on a node other than the one hosting the Pod forwards a request to port 9120
+- **THEN** the request is admitted, because a gVisor sandbox sees such a peer SNATed to the pod
+  network's gateway address rather than the node address
+
+### Requirement: The Webapp signs in through dex at its own public URL
+
+The Webapp SHALL authenticate against dex through `config.dashboard.oauth.self_hosted` (client
+`hermes`), because upstream fails closed without a provider on a non-loopback bind. It SHALL set
+`config.webapp.public_url` and `config.dashboard.trusted_proxies` so the callback origin matches the
+registered redirect URI and session cookies are `Secure`. It SHALL NOT read `dashboard.public_url`,
+which is the deprecated dashboard's origin.
+
+#### Scenario: Sign-in goes through dex
+
+- **WHEN** the Webapp origin is opened without a session
+- **THEN** it redirects to the sign-in page and the callback returns through dex
+- **AND** `/api/status` reports `auth_required: true` with `self-hosted` among `auth_providers`
+
+### Requirement: The dex client names the Webapp callback
+
+The dex staticClient `hermes` SHALL list exactly the Webapp callback
+`https://automation-hermes.<gateway_hostname>/auth/callback` and SHALL reuse the shared client
+secret already used by the other dex clients. The gateway SHALL read that secret from
+`HERMES_DASHBOARD_OIDC_CLIENT_SECRET`, never from `config.yaml`, which renders into a ConfigMap.
+
+#### Scenario: The callback is registered
+
+- **WHEN** dex is asked to complete a login started from the Webapp origin
+- **THEN** the callback URI matches the registered entry and the login completes
+- **AND** the client secret reaches the Pod only as an environment variable

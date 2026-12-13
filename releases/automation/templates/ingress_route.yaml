@@ -89,8 +89,8 @@ spec:
           namespace: security
           port: http
 ---
-# No oauth2-proxy here: the dashboard has its own mandatory OIDC gate against
-# dex (dashboard.auth.provider: oidc), so a second login would only be a second
+# No oauth2-proxy here: the Webapp has its own mandatory OIDC gate against dex
+# (config.dashboard.oauth.self_hosted), so a second login would only be a second
 # hop.
 apiVersion: traefik.io/v1alpha1
 kind: IngressRoute
@@ -111,4 +111,4 @@ spec:
       kind: Rule
       services:
         - name: '{{ include "name" . }}-hermes'
-          port: dashboard
+          port: webapp

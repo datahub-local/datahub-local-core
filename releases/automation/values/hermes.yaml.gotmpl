@@ -311,27 +311,37 @@ config:
     cron_mode: deny
     unattended_mode: deny
     single_query_mode: deny
+  # The Webapp sign-in gate reads its provider and trusted proxies from the
+  # dashboard block; the deprecated dashboard listener stays off.
   dashboard:
+    # Traefik runs hostNetwork, so the peer is a node address; the pod CIDR
+    # covers a controller reaching the pod from its tunnel address.
+    trusted_proxies:
+      - 192.168.31.0/24
+      - 10.42.0.0/16
     oauth:
       self_hosted:
         # Dex staticClient "hermes"; the secret is shared with the other apps and
         # arrives through HERMES_DASHBOARD_OIDC_CLIENT_SECRET below, never here.
         issuer: https://security-dex.{{ .StateValues.gateway_hostname }}/dex
         client_id: hermes
+  # The gateway's own listener. public_url sets the callback origin and turns
+  # the sign-in gate on; dashboard.public_url never applies to the Webapp.
+  webapp:
+    enabled: true
+    host: 0.0.0.0
+    port: 9120
+    public_url: https://automation-hermes.{{ .StateValues.gateway_hostname }}
 
 dashboard:
-  enabled: true
-  publicUrl: https://automation-hermes.{{ .StateValues.gateway_hostname }}
-  # Traefik runs hostNetwork, so the peer is a node address; the pod CIDR covers
-  # a controller reaching the pod from its tunnel address.
-  trustedProxies:
-    - 192.168.31.0/24
-    - 10.42.0.0/16
-  auth:
-    provider: oidc
+  enabled: false
 
 service:
   enabled: true
+  ports:
+    - name: webapp
+      port: 9120
+      targetPort: 9120
 
 # A null deletes the chart's default sk-REPLACE_ME; an empty map would keep it.
 # The real key comes from litellm-auth-credentials in extraEnvFrom below, which
@@ -441,11 +451,11 @@ networkPolicy:
             cidr: 10.42.0.0/16
       ports:
         - protocol: TCP
-          port: 9119
+          port: 9120
 
 # `hermes gateway status` answers correctly but takes ~35s inside this Pod, too
 # slow for a probe. s6 supervises the gateway, so its own service state is the
-# cheap equivalent; readiness also waits for the dashboard listener so Traefik
+# cheap equivalent; readiness also waits for the Webapp listener so Traefik
 # does not answer 502 during the first, skill-syncing boot. The service path is
 # image-specific, and the image tag is pinned.
 probes:
@@ -470,7 +480,7 @@ probes:
       command:
         - /bin/sh
         - -c
-        - /command/s6-svstat /run/service/main-hermes && curl -fsS -o /dev/null http://127.0.0.1:9119/
+        - /command/s6-svstat /run/service/main-hermes && curl -fsS -o /dev/null http://127.0.0.1:9120/
     periodSeconds: 10
     timeoutSeconds: 5
     failureThreshold: 3
