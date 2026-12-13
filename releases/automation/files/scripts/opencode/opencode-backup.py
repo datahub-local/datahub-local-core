@@ -26,6 +26,10 @@ def main() -> int:
         return 0
 
     os.makedirs(BACKUPS, exist_ok=True)
+    # A hook killed by its timeout leaves the temp file behind; clear it here so
+    # the volume backup does not accumulate partials.
+    for stale in glob.glob(os.path.join(BACKUPS, "*.partial")):
+        os.remove(stale)
     target = os.path.join(BACKUPS, f"opencode-backup-{time.strftime('%Y%m%d-%H%M%S')}.db")
     handle, partial = tempfile.mkstemp(dir=BACKUPS, suffix=".partial")
     os.close(handle)

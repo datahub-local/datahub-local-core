@@ -26,6 +26,12 @@ torn database is a failed backup rather than a silent one.
 - **THEN** `pragma integrity_check` returns `ok`
 - **AND** its session rows match the database at the time the hook ran
 
+#### Scenario: A fresh volume is not a failure
+
+- **WHEN** the pre-hook runs before `opencode.db` exists
+- **THEN** it exits 0 without writing a snapshot
+- **AND** the backup still carries the volume
+
 #### Scenario: A failed snapshot fails the backup
 
 - **WHEN** the copy cannot be written
