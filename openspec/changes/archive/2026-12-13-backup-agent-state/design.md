@@ -43,10 +43,18 @@ Velero marks the backup `PartiallyFailed` instead of silently copying a torn dat
 
 ### 4 — No post-restore hook
 
-Velero restore hooks run after the restored pod is started, and Hermes' own documentation says to
-stop the gateway before `hermes import`. A hook that rewrites a live `HERMES_HOME` underneath a
-running gateway is worse than the manual step. For OpenCode the snapshot is a fallback for a restored
-live database that will not open; a hook cannot know whether it will.
+n8n has a post-restore hook because its backup volume (`/scratch`) is separate from the volume that
+holds the SQLite database; the hook re-imports the exported workflows and credentials into the running
+instance. OpenCode's backup is the state volumes themselves. Velero's filesystem restore fills them
+through its `restore-wait` init container before the application containers start, so the server comes
+up on the restored state and there is nothing to import.
+
+The one case a hook could cover is a live `opencode.db` that will not open after the copy. The Pod
+annotation form of the init-container restore hook cannot do it: Velero builds that container from
+the image, name and command annotations only, with none of the Pod's volumes mounted. The other route
+is a `RestoreSpec` hook with an explicit `volumeMounts` entry and an inline repair command, which is a
+per-restore YAML to save one manual check on a rare event. Hermes is the same: its archive travels
+inside the restored volume, and `hermes import` is manual because the gateway must be stopped.
 
 ## Restore
 
