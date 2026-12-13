@@ -30,6 +30,9 @@ off. The sign-in gate is not the dashboard: upstream's self-hosted OIDC plugin a
 Both stay, and the external origin moves to `config.webapp.public_url`, because the Webapp never reads
 `dashboard.public_url`.
 
+The release already sets `bootstrap.overwrite: true`, so the seed init container replaces the existing
+volume's `config.yaml` on the next start. A one-time re-seed flag is not needed for this upgrade.
+
 ### 3 — 9120 with a named `webapp` port
 
 Upstream's default Webapp port is 9120. The chart's `service.ports` is the only way to replace the
