@@ -29,6 +29,17 @@ controllers:
     # new Pod before the old one releases them.
     strategy: Recreate
     pod:
+      # Both volumes go through the daily fs-backup schedule. A raw copy of the
+      # live opencode.db can tear (WAL mode), so the pre-hook writes a consistent
+      # snapshot first; the workspace carries the worktrees a session may not
+      # have pushed yet.
+      labels:
+        backup.velero.io/custom-backup-daily-fs: "true"
+      annotations:
+        backup.velero.io/backup-volumes: data,workspace
+        pre.hook.backup.velero.io/container: main
+        pre.hook.backup.velero.io/command: '["python3", "/opt/opencode/opencode-backup.py"]'
+        pre.hook.backup.velero.io/timeout: 15m
       # amd-2 blacklists the TSC and gVisor drives the sandbox clock from it, so
       # Node's monotonic-clock check aborts there. Pin the node that is clean.
       runtimeClassName: gvisor
@@ -318,6 +329,11 @@ configMaps:
             }
           }
         }
+  backup-script:
+    enabled: true
+    data:
+      opencode-backup.py: |
+        {{- readFile "../files/scripts/opencode/opencode-backup.py" | nindent 8 }}
 
 service:
   server:
@@ -363,6 +379,15 @@ persistence:
         main:
           - path: /etc/nginx/nginx.conf
             subPath: nginx.conf
+            readOnly: true
+  backup-script:
+    type: configMap
+    identifier: backup-script
+    advancedMounts:
+      server:
+        main:
+          - path: /opt/opencode/opencode-backup.py
+            subPath: opencode-backup.py
             readOnly: true
   tmp:
     type: emptyDir
