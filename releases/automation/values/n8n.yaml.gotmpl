@@ -29,17 +29,6 @@ _shared_config:
           name: n8n-secrets
           key: N8N_LICENSE_ACTIVATION_KEY
 
-    N8N_EXTERNAL_STORAGE_S3_ACCESS_KEY:
-      valueFrom:
-        secretKeyRef:
-          name: backup-kopia-auth
-          key: AWS_ACCESS_KEY_ID
-    N8N_EXTERNAL_STORAGE_S3_ACCESS_SECRET:
-      valueFrom:
-        secretKeyRef:
-          name: backup-kopia-auth
-          key: AWS_SECRET_ACCESS_KEY
-
     QUEUE_BULL_REDIS_PASSWORD:
       valueFrom:
         secretKeyRef:
@@ -92,7 +81,6 @@ main:
     vue_app_url_base_api: *url
 
     executions_mode: queue
-    offload_manual_executions_to_workers: true
     n8n:
       log_level: info
       metrics: true
@@ -102,6 +90,14 @@ main:
       metrics_include_workflow_info: true
 
       runners_enabled: true
+
+      # v3 default is 60s; the studio's encode_stills has hit 525s. 900s keeps the
+      # longest observed task under the limit while still bounding a wedged runner.
+      runners_task_timeout: 900
+
+      # Both installed packages are unverified: n8n-nodes-puppeteer and
+      # n8n-nodes-webpage-content-extractor. v3 disables those by default.
+      unverified_packages_enabled: true
 
       hide_usage_page: true
       hiring_banner_enabled: false
@@ -167,8 +163,6 @@ main:
     N8N_READY:
       value: n8n-ready-hook.js
     #{{ end }}
-    OFFLOAD_MANUAL_EXECUTIONS_TO_WORKERS:
-      value: "true"
 
   command: &command
     - sh

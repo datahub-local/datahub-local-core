@@ -41,7 +41,7 @@ container_image_version:
   # The nginx-unprivileged tag, not the digest: the adapter release publishes no
   # nginx image, and Renovate tracks the tag through the docker datasource.
   nginxinc/nginx-unprivileged: 1.31.7-alpine
-  n8nio/n8n: 2.50.9
+  n8nio/n8n: 3.5.6
   nousresearch/hermes-agent: v0.23.6
   python: "3.15"
   quay.io/argoprojlabs/mcp-for-argocd: 0.9.1@sha256:93dd25194e0d34c4364deda3c907e39049d2023f84f262005359d529e46e0ff9
