@@ -194,9 +194,9 @@ proxy_config:
     # --- OpenRouter (chat, fallback hops only) ---
     # Same models as above on a second provider. Reasoning model: a small
     # max_tokens is spent on reasoning and comes back with empty content.
-    - model_name: openrouter/deepseek/deepseek-v4.1-flash
+    - model_name: openrouter/deepseek/deepseek-v4.1-flash-1214
       litellm_params:
-        model: openrouter/deepseek/deepseek-v4.1-flash
+        model: openrouter/deepseek/deepseek-v4.1-flash-1214
         api_key: os.environ/OPENROUTER_API_KEY
       model_info:
         max_input_tokens: {{ $maxInputTokens }}
@@ -282,7 +282,7 @@ proxy_config:
     # have no OpenRouter entry, so they carry no fallback at all.
     fallbacks:
       - deepseek-v4.1-flash:
-          - openrouter/deepseek/deepseek-v4.1-flash
+          - openrouter/deepseek/deepseek-v4.1-flash-1214
       - glm-5.3-flash:
           - openrouter/z-ai/glm-5.3-flash
     # New SSO users default to proxy_admin; without this LiteLLM falls back to
