@@ -89,9 +89,20 @@ spec:
           namespace: security
           port: http
 ---
-# No oauth2-proxy here: the Webapp has its own mandatory OIDC gate against dex
-# (config.dashboard.oauth.self_hosted), so a second login would only be a second
-# hop.
+# oauth2-proxy is the browser sign-in. The Webapp's fail-closed gate stays on
+# with the non-interactive session-token provider, and this relays the token so
+# a request oauth2-proxy admitted never bounces to a second login or callback.
+# Stale Hermes cookies must not shadow the header; the Webapp needs no cookies.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: '{{ include "name" . }}-hermes-session'
+spec:
+  headers:
+    customRequestHeaders:
+      Cookie: ''
+      X-Hermes-Session-Token: '{{ .Values.security_github_client_secret | sha256sum | trunc 32 }}'
+---
 apiVersion: traefik.io/v1alpha1
 kind: IngressRoute
 metadata:
@@ -107,8 +118,26 @@ spec:
   entryPoints:
     - websecure
   routes:
+    # Hermes Desktop presents the deployment session token itself, as the
+    # header on REST and ?token= on WebSocket upgrades. Hermes still verifies
+    # it; only the browser needs an oauth2-proxy cookie and the injected copy.
+    - match: Host(`automation-hermes.{{ .Values.gateway_hostname }}`) && (HeaderRegexp(`X-Hermes-Session-Token`, `.+`) || (PathPrefix(`/api/`) && QueryRegexp(`token`, `.+`)))
+      kind: Rule
+      services:
+        - name: '{{ include "name" . }}-hermes'
+          port: webapp
     - match: Host(`automation-hermes.{{ .Values.gateway_hostname }}`)
       kind: Rule
       services:
         - name: '{{ include "name" . }}-hermes'
           port: webapp
+      middlewares:
+        - name: oauth2-proxy-auth
+          namespace: security
+        - name: '{{ include "name" . }}-hermes-session'
+    - match: Host(`automation-hermes.{{ .Values.gateway_hostname }}`) && PathPrefix(`/oauth2/`)
+      kind: Rule
+      services:
+        - name: oauth2-proxy
+          namespace: security
+          port: http
