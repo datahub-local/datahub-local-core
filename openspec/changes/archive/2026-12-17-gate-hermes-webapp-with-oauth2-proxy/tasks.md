@@ -21,8 +21,14 @@
 - [x] 3.2 `helmfile template` in `releases/automation` renders the oauth2-proxy routes,
   middleware, session-token env and no dex egress rule.
 - [x] 3.3 `openspec validate --all` passes.
+- [x] 3.6 Read the v1.0.1 source: `plugins/dashboard_auth/session_token` activates from
+  `HERMES_DASHBOARD_SESSION_TOKEN`, and its `verify_session` accepts `X-Hermes-Session-Token` and
+  `/api/ws?token=`.
 - [ ] 3.4 [UNVERIFIED] Open the origin anonymously, finish oauth2-proxy sign-in, let the
   oauth2-proxy session expire, sign in again and confirm the Webapp loads without HTTP 400 or a
-  login loop. This Pod cannot reach the cluster.
-- [ ] 3.5 [UNVERIFIED] Hermes Desktop connects with the derived session token in Session token
-  mode. This Pod cannot run the desktop app.
+  login loop. Also confirm a stale `hermes_session_*` cookie from before the deploy does not
+  shadow the injected header (upstream request carries no `Cookie`). This Pod cannot reach the
+  cluster.
+- [ ] 3.5 [UNVERIFIED] `/api/status` reports `session-token` and Hermes Desktop connects with the
+  derived session token in Session token mode. This Pod cannot run the desktop app or read cluster
+  state for the check.

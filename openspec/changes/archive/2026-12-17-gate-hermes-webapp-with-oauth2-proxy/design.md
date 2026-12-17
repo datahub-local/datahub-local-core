@@ -28,8 +28,10 @@ provider is provisioned instead of disabling the gate. A Traefik `headers` middl
 gated route injects `X-Hermes-Session-Token`, derived as
 `sha256(security_github_client_secret)[:32]` the same way as the n8n and OpenCode tokens. Only
 requests oauth2-proxy admitted receive it; a direct pod request gets a 401. The same middleware
-strips `Cookie` upstream so a Hermes OIDC cookie left from before the deploy cannot shadow the
-injected session token; the Webapp needs no cookies with the session-token provider.
+sets `Cookie` to the empty string (Traefik removes an empty `customRequestHeaders` value) so a
+Hermes OIDC cookie left from before the deploy cannot shadow the injected session token; the
+Webapp needs no cookies with the session-token provider. Task 3.4 confirms the header reaches
+Hermes without the stale cookie on a live request.
 
 ### 3 — Hermes Desktop presents its own session token
 
@@ -37,7 +39,8 @@ The native app connects with the same token in the `X-Hermes-Session-Token` head
 `?token=` on `/api/ws`. It has no oauth2-proxy browser cookie, so a higher-priority route matching
 either credential goes straight to Hermes, which verifies the token itself. A browser never sends
 those shapes (Traefik adds the header after routing and the SPA uses `?ticket=`), so it still
-takes the oauth2-proxy route.
+takes the oauth2-proxy route. The bypass rule outranks `/oauth2/` too; a request carrying that
+header to `/oauth2/*` lands on Hermes, which rejects an invalid token.
 
 ### 4 — Dex egress leaves the Pod
 
