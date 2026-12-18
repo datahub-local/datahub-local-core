@@ -228,7 +228,7 @@ config:
       url: http://{{ .Values.release_name }}-automation-mcp-grafana.automation.svc.cluster.local:8080/mcp
       timeout: 60
     postgres:
-      url: http://{{ .Values.release_name }}-automation-mcp-postgres.automation.svc.cluster.local:8080/mcp
+      url: http://{{ .Values.release_name }}-automation-mcp-postgres-http.automation.svc.cluster.local:8080/mcp
       timeout: 120
     trino:
       url: http://{{ .Values.release_name }}-automation-mcp-trino.automation.svc.cluster.local:8080/mcp

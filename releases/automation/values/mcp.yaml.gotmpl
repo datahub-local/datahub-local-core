@@ -323,6 +323,102 @@ controllers:
             cpu: 500m
             memory: 1Gi
 
+  postgres-http:
+    strategy: RollingUpdate
+    serviceAccount:
+      name: default
+    # Pinned postgres-mcp 0.3.0 ships only stdio and legacy SSE; no published
+    # tag carries streamable HTTP. Run SSE on loopback and let supergateway
+    # publish /mcp, avoiding the stdio bridge whose shared child lock held
+    # /healthz behind any pending child request.
+    extraSelectorLabels:
+      app.kubernetes.io/name: mcpserver
+    containers:
+      gateway:
+        image:
+          repository: supercorp/supergateway
+          tag: '{{ index .StateValues.container_image_version "supercorp/supergateway" }}'
+        args:
+          - --sse
+          - http://127.0.0.1:8000/sse
+          - --outputTransport
+          - streamableHttp
+          - --stateful
+          - --port
+          - "8080"
+          - --host
+          - 0.0.0.0
+          - --healthEndpoint
+          - /healthz
+        probes:
+          readiness:
+            enabled: true
+            type: HTTP
+            path: /healthz
+            port: 8080
+            spec:
+              initialDelaySeconds: 3
+              periodSeconds: 5
+          liveness:
+            enabled: true
+            type: HTTP
+            path: /healthz
+            port: 8080
+            spec:
+              initialDelaySeconds: 10
+              periodSeconds: 15
+        resources:
+          requests:
+            cpu: 20m
+            memory: 32Mi
+          limits:
+            memory: 128Mi
+      postgres:
+        image:
+          repository: crystaldba/postgres-mcp
+          tag: '{{ index .StateValues.container_image_version "crystaldba/postgres-mcp" }}'
+        command: ["/app/docker-entrypoint.sh"]
+        args:
+          - postgres-mcp
+          - --access-mode=restricted
+          - --transport=sse
+          - --sse-host=127.0.0.1
+          - --sse-port=8000
+        env:
+          - name: DATABASE_URI
+            valueFrom:
+              secretKeyRef:
+                name: mcp-postgres-token
+                key: DATABASE_URI
+        # Loopback-only, so the kubelet cannot TCP-probe the port.
+        probes:
+          readiness:
+            enabled: true
+            command:
+              - bash
+              - -c
+              - exec 3<>/dev/tcp/127.0.0.1/8000
+            spec:
+              initialDelaySeconds: 5
+              periodSeconds: 5
+          liveness:
+            enabled: true
+            command:
+              - bash
+              - -c
+              - exec 3<>/dev/tcp/127.0.0.1/8000
+            spec:
+              initialDelaySeconds: 45
+              periodSeconds: 30
+              failureThreshold: 3
+        resources:
+          requests:
+            cpu: 100m
+            memory: 128Mi
+          limits:
+            cpu: 500m
+            memory: 512Mi
+
 service:
   k8s:
     controller: k8s
@@ -346,6 +442,11 @@ service:
         port: 8080
   n8n:
     controller: n8n
+    ports:
+      http:
+        port: 8080
+  postgres-http:
+    controller: postgres-http
     ports:
       http:
         port: 8080
@@ -524,33 +625,16 @@ rawResources:
         labels:
           sympozium.ai/catalog: "true"
       spec:
-        transportType: stdio
+        transportType: http
         toolsPrefix: pg
         timeout: 60
-        # The controller's stdio adapter answers /healthz from the same child as
-        # tool calls, so a request before initialize blocks both and the 30s
-        # initial delay plus five 15s liveness periods restarts the Pod. The CRD
-        # has no probe fields, so sizing them is a controller change, not a
-        # larger tool timeout.
+        # postgres-mcp's own SSE transport is loopback-only behind supergateway,
+        # which publishes /mcp for Sympozium and Hermes.
+        url: 'http://{{ .Values.release_name }}-automation-mcp-postgres-http.automation.svc:8080/mcp'
         # execute_sql is the only write tool; --access-mode blocks it at the
         # server, so this deny is the backstop rather than the enforcement.
         toolsDeny:
           - execute_sql
-        deployment:
-          image: crystaldba/postgres-mcp:{{ index .StateValues.container_image_version "crystaldba/postgres-mcp" }}
-          cmd: /app/docker-entrypoint.sh
-          args:
-            - postgres-mcp
-            - --access-mode=restricted
-          secretRefs:
-            - name: mcp-postgres-token
-          resources:
-            requests:
-              cpu: 100m
-              memory: 128Mi
-            limits:
-              cpu: 500m
-              memory: 512Mi
 
   mcp-argocd:
     forceRename: '{{ .Values.release_name }}-automation-mcp-argocd'
