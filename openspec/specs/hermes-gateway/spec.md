@@ -309,6 +309,12 @@ on `127.0.0.1` and the webhook receiver disabled, so the Webapp is the only off-
 - **AND** no listener other than the Webapp binds a non-loopback address
 - **AND** the Deployment renders no `HERMES_DASHBOARD` environment variable
 
+#### Scenario: The Webapp is its own sign-in gate
+
+- **WHEN** the Hermes IngressRoute is rendered
+- **THEN** the Host route forwards directly to the Webapp Service with no oauth2-proxy middleware
+- **AND** no `/oauth2/` route exists
+
 #### Scenario: Nothing else reaches the pod
 
 - **WHEN** a connection to port 9120 arrives from an address outside Traefik's node network and the
@@ -324,16 +330,24 @@ on `127.0.0.1` and the webhook receiver disabled, so the Webapp is the only off-
 ### Requirement: The Webapp signs in through dex at its own public URL
 
 The Webapp SHALL authenticate against dex through `config.dashboard.oauth.self_hosted` (client
-`hermes`), because upstream fails closed without a provider on a non-loopback bind. It SHALL set
-`config.webapp.public_url` and `config.dashboard.trusted_proxies` so the callback origin matches the
-registered redirect URI and session cookies are `Secure`. It SHALL NOT read `dashboard.public_url`,
-which is the deprecated dashboard's origin.
+`hermes`) with scopes `openid profile email offline_access`, because upstream fails closed without
+a provider on a non-loopback bind and dex issues a refresh token only when `offline_access` is
+requested. It SHALL set `config.webapp.public_url` and `config.dashboard.trusted_proxies` so the
+callback origin matches the registered redirect URI and session cookies are `Secure`. It SHALL NOT
+read `dashboard.public_url`, which is the deprecated dashboard's origin.
 
 #### Scenario: Sign-in goes through dex
 
 - **WHEN** the Webapp origin is opened without a session
 - **THEN** it redirects to the sign-in page and the callback returns through dex
 - **AND** `/api/status` reports `auth_required: true` with `self-hosted` among `auth_providers`
+
+#### Scenario: An expired access token refreshes without a callback
+
+- **WHEN** the ID token expires while its refresh token is still valid
+- **THEN** the Webapp or Hermes Desktop exchanges the refresh token at dex and continues
+- **AND** the browser does not return through `/auth/callback`, so a stale PKCE state cannot answer
+  HTTP 400
 
 ### Requirement: The dex client names the Webapp callback
 

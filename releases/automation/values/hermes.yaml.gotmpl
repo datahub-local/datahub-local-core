@@ -325,6 +325,10 @@ config:
         # arrives through HERMES_DASHBOARD_OIDC_CLIENT_SECRET below, never here.
         issuer: https://security-dex.{{ .StateValues.gateway_hostname }}/dex
         client_id: hermes
+        # Dex only issues a refresh token when offline_access is requested, as
+        # Grafana does. Without it the ID token lapses into a fresh login round
+        # trip that answers 400 when the PKCE cookie is stale.
+        scopes: "openid profile email offline_access"
   # The gateway's own listener. public_url sets the callback origin and turns
   # the sign-in gate on; dashboard.public_url never applies to the Webapp.
   webapp:
