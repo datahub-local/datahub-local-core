@@ -311,17 +311,26 @@ config:
     cron_mode: deny
     unattended_mode: deny
     single_query_mode: deny
-  # oauth2-proxy gates the origin at Traefik; the Webapp's own sign-in gate stays
-  # on but is satisfied by the deployment session token Traefik forwards. The
-  # deprecated dashboard listener stays off.
+  # The Webapp sign-in gate reads its provider and trusted proxies from the
+  # dashboard block; the deprecated dashboard listener stays off.
   dashboard:
     # Traefik runs hostNetwork, so the peer is a node address; the pod CIDR
     # covers a controller reaching the pod from its tunnel address.
     trusted_proxies:
       - 192.168.31.0/24
       - 10.42.0.0/16
-  # The gateway's own listener. public_url keeps the Host/Origin guard pinned to
-  # the public origin; dashboard.public_url never applies to the Webapp.
+    oauth:
+      self_hosted:
+        # Dex staticClient "hermes"; the secret is shared with the other apps and
+        # arrives through HERMES_DASHBOARD_OIDC_CLIENT_SECRET below, never here.
+        issuer: https://security-dex.{{ .StateValues.gateway_hostname }}/dex
+        client_id: hermes
+        # Dex only issues a refresh token when offline_access is requested, as
+        # Grafana does. Without it the ID token lapses into a fresh login round
+        # trip that answers 400 when the PKCE cookie is stale.
+        scopes: "openid profile email offline_access"
+  # The gateway's own listener. public_url sets the callback origin and turns
+  # the sign-in gate on; dashboard.public_url never applies to the Webapp.
   webapp:
     enabled: true
     host: 0.0.0.0
@@ -380,10 +389,10 @@ extraEnv:
   # The tick's help ping reads this too, so it lands where Hermes listens.
   - name: SLACK_HOME_CHANNEL
     value: C0CDNTM4GTH
-  # The Webapp's non-interactive session-token provider; Traefik's middleware
-  # sends the same derived value after oauth2-proxy authenticates the request.
-  - name: HERMES_DASHBOARD_SESSION_TOKEN
-    value: '{{ .StateValues.security_github_client_secret | sha256sum | trunc 32 }}'
+  # Same dex client secret as the other apps; config.yaml is a ConfigMap, so
+  # the secret cannot live in config.dashboard.oauth.self_hosted.
+  - name: HERMES_DASHBOARD_OIDC_CLIENT_SECRET
+    value: "{{ .StateValues.security_github_client_secret }}"
   # The image sets PYTHONDONTWRITEBYTECODE=1, so every CLI/PTY start recompiles
   # the 2.1 GB tree from source; a dashboard resume spawns a new process each
   # time. A bytecode cache on the volume took a cold start's import from ~10 s
@@ -409,7 +418,7 @@ extraEnv:
   # longer permits direct 443. The Slack adapter resolves HTTPS_PROXY itself
   # (gateway.trust_env defaults to true) and passes it to both the WebClient and
   # the Socket Mode handler, so the wss:// socket is tunnelled too. LiteLLM, the
-  # MCP pods and the API server are private and must bypass it.
+  # MCP pods, the API server and dex are private and must bypass it.
   - name: HTTP_PROXY
     value: '{{ .Values.egress_proxy_url }}'
   - name: HTTPS_PROXY
@@ -432,8 +441,8 @@ nodeSelector:
 # allow-all when blockPrivateEgress is false — and no value removes the public
 # rule. NetworkPolicies only add, so a second policy cannot deny it either. The
 # whole /spec/egress list is therefore replaced by jsonPatches in
-# values/_kustomize.yaml.gotmpl: DNS, the MCP pods, LiteLLM and the egress proxy,
-# with no public rule. Ingress stays here.
+# values/_kustomize.yaml.gotmpl: DNS, the MCP pods, LiteLLM, the egress proxy and
+# dex, with no public rule. Ingress stays here.
 networkPolicy:
   enabled: true
   allowDns: true

@@ -32,8 +32,8 @@ kustomize:
   hermes:
     # The chart's NetworkPolicy always renders a public egress rule and no value
     # removes it; NetworkPolicies only add, so a second policy cannot deny it.
-    # Replace the whole egress list instead: DNS, the MCP pods, LiteLLM and the
-    # security proxy, with no public rule. Ingress stays in hermes.yaml.
+    # Replace the whole egress list instead: DNS, the MCP pods, LiteLLM, the
+    # security proxy and dex, with no public rule. Ingress stays in hermes.yaml.
     - target:
         version: v1
         kind: NetworkPolicy
@@ -81,3 +81,9 @@ kustomize:
               ports:
                 - protocol: TCP
                   port: 3128
+            - to:
+                - ipBlock:
+                    cidr: 192.168.31.0/24
+              ports:
+                - protocol: TCP
+                  port: 443
