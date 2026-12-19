@@ -323,7 +323,7 @@ controllers:
             cpu: 500m
             memory: 1Gi
 
-  postgres-http:
+  postgres:
     strategy: RollingUpdate
     serviceAccount:
       name: default
@@ -445,8 +445,8 @@ service:
     ports:
       http:
         port: 8080
-  postgres-http:
-    controller: postgres-http
+  postgres:
+    controller: postgres
     ports:
       http:
         port: 8080
@@ -630,7 +630,7 @@ rawResources:
         timeout: 60
         # postgres-mcp's own SSE transport is loopback-only behind supergateway,
         # which publishes /mcp for Sympozium and Hermes.
-        url: 'http://{{ .Values.release_name }}-automation-mcp-postgres-http.automation.svc:8080/mcp'
+        url: 'http://{{ .Values.release_name }}-automation-mcp-postgres.automation.svc:8080/mcp'
         # execute_sql is the only write tool; --access-mode blocks it at the
         # server, so this deny is the backstop rather than the enforcement.
         toolsDeny:
