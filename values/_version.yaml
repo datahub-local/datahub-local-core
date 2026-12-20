@@ -107,7 +107,7 @@ helm_chart_version:
   ollama:
     ref: ollama/ollama
     repository: https://otwld.github.io/ollama-helm
-    version: 1.96.0
+    version: 1.98.0
   open-webui:
     ref: open-webui/open-webui
     repository: https://helm.openwebui.com
@@ -119,7 +119,7 @@ helm_chart_version:
   redpanda:
     ref: redpanda/redpanda
     repository: https://charts.redpanda.com
-    version: 26.3.1
+    version: 26.3.2
   robusta:
     ref: robusta/robusta
     repository: https://robusta-charts.storage.googleapis.com
@@ -147,7 +147,7 @@ helm_chart_version:
   superset:
     ref: superset/superset
     repository: https://apache.github.io/superset
-    version: 0.23.0
+    version: 0.23.1
   sympozium:
     ref: sympozium/sympozium
     repository: https://deploy.sympozium.ai/charts
@@ -163,7 +163,7 @@ helm_chart_version:
   velero:
     ref: vmware-tanzu/velero
     repository: https://vmware-tanzu.github.io/helm-charts
-    version: 12.2.5
+    version: 12.2.6
   vui:
     ref: seriohub/vui
     repository: https://seriohub.github.io/velero-helm
