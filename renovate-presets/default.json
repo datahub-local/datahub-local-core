@@ -9,6 +9,13 @@
   "prCreation": "immediate",
   "minimumReleaseAge": "2 days",
   "minimumReleaseAgeBehaviour": "timestamp-optional",
+  "logLevelRemap": [
+    {
+      "description": "GHCR, Quay and ECR publish no release timestamp, so the timestamp-optional age gate warns on every run; remap the expected warning so the Dependency Dashboard does not report it as a repository problem.",
+      "matchMessage": "/Some .+ did not have a releaseTimestamp, but as we're running with minimumReleaseAgeBehaviour=timestamp-optional, proceeding/",
+      "newLogLevel": "info"
+    }
+  ],
   "ignorePaths": [
     "**/node_modules/**",
     "**/bower_components/**",
