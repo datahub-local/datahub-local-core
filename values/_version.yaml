@@ -26,6 +26,9 @@ container_image_version:
   ghcr.io/github/github-mcp-server: v2.4.1@sha256:7eae7f2c66ead4304e5695676cdcb17469fbf3eaa557c1fcb664adb934af7bf6
   ghcr.io/headlamp-k8s/headlamp: v0.46.0
   ghcr.io/miniflux/miniflux: 2.3.6
+  # OpenDesign 0.27.4 spawns the OpenCode v1 CLI (models --verbose, run --dir);
+  # the v2 image serves the OpenCode API and is not CLI-compatible with it.
+  ghcr.io/anomalyco/opencode: 1.19.6
   ghcr.io/nexu-io/od: 0.27.4
   ghcr.io/sharevb/it-tools: 2026.11.22
   ghcr.io/tailscale/tailscale: v1.106.6

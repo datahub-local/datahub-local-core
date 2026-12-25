@@ -33,6 +33,39 @@ controllers:
         pre.hook.backup.velero.io/container: main
         pre.hook.backup.velero.io/command: '["node", "/app/apps/daemon/dist/opendesign-backup.mjs"]'
         pre.hook.backup.velero.io/timeout: 15m
+    initContainers:
+      # Server-side UI config cannot be set from the browser: seed the local
+      # OpenCode agent and the DeepSeek V4.1 Flash max-reasoning selection on
+      # first start, preserving any later user choice already on the volume.
+      seed-config:
+        image:
+          repository: ghcr.io/nexu-io/od
+          tag: '{{ index .StateValues.container_image_version "ghcr.io/nexu-io/od" }}'
+        command: ["node", "-e"]
+        args:
+          - |
+            const fs = require('node:fs');
+            const file = '/data/app-config.json';
+            let config = {};
+            try { config = JSON.parse(fs.readFileSync(file, 'utf8')); } catch {}
+            if (config.onboardingCompleted === undefined) config.onboardingCompleted = true;
+            if (config.agentId == null) config.agentId = 'opencode';
+            config.agentModels = config.agentModels ?? {};
+            const current = config.agentModels.opencode ?? {};
+            config.agentModels.opencode = {
+              ...current,
+              model: current.model ?? 'litellm/deepseek-v4.1-flash',
+              reasoning: current.reasoning ?? 'max',
+            };
+            if (config.designSystemId === undefined) config.designSystemId = 'default';
+            fs.mkdirSync('/data/opencode-home', { recursive: true });
+            fs.writeFileSync(`${file}.tmp`, `${JSON.stringify(config, null, 2)}\n`);
+            fs.renameSync(`${file}.tmp`, file);
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: ["ALL"]
     containers:
       main:
         image:
@@ -49,6 +82,20 @@ controllers:
           OD_API_TOKEN: '{{ .StateValues.security_github_client_secret | sha256sum | trunc 32 }}'
           OD_ALLOWED_ORIGINS: 'https://automation-opendesign.{{ .Values.gateway_hostname }}'
           OD_PUBLIC_BASE_URL: 'https://automation-opendesign.{{ .Values.gateway_hostname }}'
+          # OpenDesign's Local AI runtime spawns the OpenCode v1 CLI; 0.27.4
+          # requires its v1 flags (models --verbose, run --dir). LiteLLM is
+          # reached through the same secret and Service the other agents use.
+          OPENCODE_BIN: /opt/opencode-cli/usr/local/bin/opencode
+          OPENCODE_CONFIG: /opt/opencode-config/opencode.json
+          OPENCODE_DISABLE_AUTOUPDATE: "true"
+          OPENCODE_DISABLE_MODELS_FETCH: "true"
+          LITELLM_BASE_URL: 'http://{{ .Values.release_name }}-data-litellm.data.svc.cluster.local:4000/v1'
+          LITELLM_API_KEY:
+            valueFrom:
+              secretKeyRef:
+                name: litellm-auth-credentials
+                key: API_KEY
+          HOME: /data/opencode-home
         securityContext:
           allowPrivilegeEscalation: false
           readOnlyRootFilesystem: true
@@ -89,7 +136,7 @@ controllers:
             memory: 256Mi
           limits:
             cpu: "1"
-            memory: 1Gi
+            memory: 2Gi
       mcp:
         image:
           repository: supercorp/supergateway
@@ -154,6 +201,11 @@ configMaps:
     data:
       opendesign-backup.mjs: |
         {{- readFile "../files/scripts/opendesign/opendesign-backup.mjs" | nindent 8 }}
+  opencode-config:
+    enabled: true
+    data:
+      opencode.json: |
+        {{- readFile "../files/opendesign/opencode.json" | nindent 8 }}
 
 service:
   main:
@@ -174,6 +226,29 @@ persistence:
       main:
         main:
           - path: /data
+        seed-config:
+          - path: /data
+  # OpenDesign's Local AI runtime spawns the v1 OpenCode CLI; the shared
+  # adapter image is v2 and serves the OpenCode API instead.
+  opencode-cli:
+    type: image
+    image:
+      repository: ghcr.io/anomalyco/opencode
+      tag: '{{ index .StateValues.container_image_version "ghcr.io/anomalyco/opencode" }}'
+    pullPolicy: IfNotPresent
+    advancedMounts:
+      main:
+        main:
+          - path: /opt/opencode-cli
+            readOnly: true
+  opencode-config:
+    type: configMap
+    identifier: opencode-config
+    advancedMounts:
+      main:
+        main:
+          - path: /opt/opencode-config
+            readOnly: true
   # supergateway runs the daemon's own CLI, so the sidecar needs the image's
   # /app tree. An image volume reads it without baking a second image.
   od-image:
@@ -201,6 +276,8 @@ persistence:
     advancedMounts:
       main:
         main:
+          - path: /tmp
+        seed-config:
           - path: /tmp
         mcp:
           - path: /tmp
@@ -253,6 +330,17 @@ networkpolicies:
               port: 53
             - protocol: TCP
               port: 53
+        # The Local AI OpenCode CLI calls the in-cluster LiteLLM gateway.
+        - to:
+            - namespaceSelector:
+                matchLabels:
+                  kubernetes.io/metadata.name: data
+              podSelector:
+                matchLabels:
+                  app.kubernetes.io/name: litellm
+          ports:
+            - protocol: TCP
+              port: 4000
 
 rawResources:
   ingress:
