@@ -70,6 +70,12 @@ releases:
     values:
       - values/hermes.yaml.gotmpl
     jsonPatches: {{ toYaml .Values.kustomize.hermes | nindent 6 }}
+  - name: "{{ .Values.release_name }}-automation-opendesign"
+    namespace: automation
+    chart: '{{ (.StateValues.helm_chart_version | get "app-template").ref }}'
+    version: '{{ (.StateValues.helm_chart_version | get "app-template").version }}'
+    values:
+      - values/opendesign.yaml.gotmpl
   - name: "{{ .Values.release_name }}-automation"
     namespace: automation
     chart: "."
@@ -91,5 +97,6 @@ releases:
       # (chart "."), and it reads the Firecrawl bridge from the mcp release.
       - "{{ .Values.release_name }}-automation"
       - "{{ .Values.release_name }}-automation-mcp"
+      - "{{ .Values.release_name }}-automation-opendesign"
     values:
       - values/opencode.yaml.gotmpl

@@ -1,0 +1,304 @@
+# https://github.com/bjw-s-labs/helm-charts/blob/main/charts/library/common/values.yaml
+#
+# OpenDesign: one daemon pod with two containers. The image serves the UI and
+# API on 7456, behind oauth2-proxy and a Traefik header that injects the daemon's
+# own Basic credential (same pattern as OpenCode). The mcp sidecar wraps the
+# daemon's stdio MCP server in supergateway so OpenCode reaches it over
+# Streamable HTTP on 8080. The sidecar reads the daemon's CLI from the same OCI
+# image mounted read-only, keeping the upstream image unmodified.
+
+fullnameOverride: '{{ .Values.release_name }}-automation-opendesign'
+
+defaultPodOptions:
+  automountServiceAccountToken: false
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 1001
+    runAsGroup: 1001
+    fsGroup: 1001
+    fsGroupChangePolicy: OnRootMismatch
+    seccompProfile:
+      type: RuntimeDefault
+
+controllers:
+  main:
+    replicas: 1
+    # One Longhorn RWO volume; a rolling update would ask for a second attachment.
+    strategy: Recreate
+    pod:
+      labels:
+        backup.velero.io/custom-backup-daily-fs: "true"
+      annotations:
+        backup.velero.io/backup-volumes: data
+        pre.hook.backup.velero.io/container: main
+        pre.hook.backup.velero.io/command: '["node", "/app/apps/daemon/dist/opendesign-backup.mjs"]'
+        pre.hook.backup.velero.io/timeout: 15m
+    containers:
+      main:
+        image:
+          repository: ghcr.io/nexu-io/od
+          tag: '{{ index .StateValues.container_image_version "ghcr.io/nexu-io/od" }}'
+        env:
+          # The daemon refuses to bind off-loopback without a token. The token is
+          # derived rather than stored, and the same value is injected as Basic
+          # auth by the Traefik middleware below, so the browser never prompts.
+          OD_BIND_HOST: "0.0.0.0"
+          OD_PORT: "7456"
+          OD_WEB_PORT: "7456"
+          OD_DATA_DIR: /data
+          OD_API_TOKEN: '{{ .StateValues.security_github_client_secret | sha256sum | trunc 32 }}'
+          OD_ALLOWED_ORIGINS: 'https://automation-opendesign.{{ .Values.gateway_hostname }}'
+          OD_PUBLIC_BASE_URL: 'https://automation-opendesign.{{ .Values.gateway_hostname }}'
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: ["ALL"]
+        probes:
+          # Registration of the bundled plugins takes a few seconds on a cold start.
+          startup:
+            enabled: true
+            type: HTTP
+            path: /api/health
+            port: 7456
+            spec:
+              periodSeconds: 5
+              timeoutSeconds: 5
+              failureThreshold: 60
+          liveness:
+            enabled: true
+            type: HTTP
+            path: /api/health
+            port: 7456
+            spec:
+              periodSeconds: 30
+              timeoutSeconds: 5
+              failureThreshold: 3
+          readiness:
+            enabled: true
+            type: HTTP
+            path: /api/health
+            port: 7456
+            spec:
+              periodSeconds: 10
+              timeoutSeconds: 5
+              failureThreshold: 3
+        resources:
+          requests:
+            cpu: 100m
+            memory: 256Mi
+          limits:
+            cpu: "1"
+            memory: 1Gi
+      mcp:
+        image:
+          repository: supercorp/supergateway
+          tag: '{{ index .StateValues.container_image_version "supercorp/supergateway" }}'
+        args:
+          - --stdio
+          - "node /od/app/apps/daemon/dist/cli.js mcp --daemon-url http://127.0.0.1:7456"
+          - --outputTransport
+          - streamableHttp
+          - --stateful
+          - --port
+          - "8080"
+          - --host
+          - "0.0.0.0"
+          - --healthEndpoint
+          - /healthz
+        env:
+          # The MCP process exits after 30 minutes idle by default; it shares the
+          # daemon's lifetime here, so keep it up until the container stops.
+          OD_MCP_STDIO_IDLE_EXIT_MS: "0"
+          OD_DATA_DIR: /tmp/od-mcp
+          HOME: /tmp
+        securityContext:
+          runAsUser: 1000
+          runAsGroup: 1000
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: ["ALL"]
+        probes:
+          readiness:
+            enabled: true
+            type: HTTP
+            path: /healthz
+            port: 8080
+            spec:
+              initialDelaySeconds: 5
+              periodSeconds: 10
+              timeoutSeconds: 5
+              failureThreshold: 3
+          liveness:
+            enabled: true
+            type: HTTP
+            path: /healthz
+            port: 8080
+            spec:
+              initialDelaySeconds: 20
+              periodSeconds: 30
+              timeoutSeconds: 5
+              failureThreshold: 3
+        resources:
+          requests:
+            cpu: 20m
+            memory: 64Mi
+          limits:
+            cpu: 200m
+            memory: 256Mi
+
+configMaps:
+  backup-script:
+    enabled: true
+    data:
+      opendesign-backup.mjs: |
+        {{- readFile "../files/scripts/opendesign/opendesign-backup.mjs" | nindent 8 }}
+
+service:
+  main:
+    controller: main
+    ports:
+      http:
+        port: 7456
+      mcp:
+        port: 8080
+
+persistence:
+  data:
+    type: persistentVolumeClaim
+    accessMode: ReadWriteOnce
+    storageClass: longhorn
+    size: 10Gi
+    advancedMounts:
+      main:
+        main:
+          - path: /data
+  # supergateway runs the daemon's own CLI, so the sidecar needs the image's
+  # /app tree. An image volume reads it without baking a second image.
+  od-image:
+    type: image
+    image:
+      repository: ghcr.io/nexu-io/od
+      tag: '{{ index .StateValues.container_image_version "ghcr.io/nexu-io/od" }}'
+    pullPolicy: IfNotPresent
+    advancedMounts:
+      main:
+        mcp:
+          - path: /od
+  backup-script:
+    type: configMap
+    identifier: backup-script
+    advancedMounts:
+      main:
+        main:
+          - path: /app/apps/daemon/dist/opendesign-backup.mjs
+            subPath: opendesign-backup.mjs
+            readOnly: true
+  tmp:
+    type: emptyDir
+    sizeLimit: 512Mi
+    advancedMounts:
+      main:
+        main:
+          - path: /tmp
+        mcp:
+          - path: /tmp
+
+networkpolicies:
+  ingress:
+    enabled: true
+    type: native
+    controller: main
+    policyTypes:
+      - Ingress
+    rules:
+      ingress:
+        # Traefik runs hostNetwork; the LAN address covers the node entry point
+        # and the pod CIDR covers a tunneled peer.
+        - from:
+            - ipBlock:
+                cidr: 10.42.0.0/16
+            - ipBlock:
+                cidr: 192.168.31.0/24
+          ports:
+            - protocol: TCP
+              port: 7456
+        # Only the OpenCode server calls the MCP sidecar.
+        - from:
+            - podSelector:
+                matchLabels:
+                  app.kubernetes.io/controller: server
+                  app.kubernetes.io/instance: '{{ .Values.release_name }}-automation-opencode'
+          ports:
+            - protocol: TCP
+              port: 8080
+  egress:
+    enabled: true
+    type: native
+    controller: main
+    policyTypes:
+      - Egress
+    rules:
+      egress:
+        - to:
+            - namespaceSelector:
+                matchLabels:
+                  kubernetes.io/metadata.name: kube-system
+              podSelector:
+                matchLabels:
+                  k8s-app: kube-dns
+          ports:
+            - protocol: UDP
+              port: 53
+            - protocol: TCP
+              port: 53
+
+rawResources:
+  ingress:
+    forceRename: '{{ .Values.release_name }}-automation-opendesign'
+    manifest:
+      apiVersion: traefik.io/v1alpha1
+      kind: IngressRoute
+      metadata:
+        annotations:
+          gethomepage.dev/enabled: "true"
+          gethomepage.dev/name: "OpenDesign"
+          gethomepage.dev/pod-selector: "app.kubernetes.io/controller=main"
+          gethomepage.dev/group: "Automation"
+          gethomepage.dev/icon: "mdi-palette-outline"
+          gethomepage.dev/href: "https://automation-opendesign.{{ .Values.gateway_hostname }}"
+        name: '{{ .Values.release_name }}-automation-opendesign'
+      spec:
+        entryPoints:
+          - websecure
+        routes:
+          - match: Host(`automation-opendesign.{{ .Values.gateway_hostname }}`)
+            kind: Rule
+            services:
+              - name: '{{ .Values.release_name }}-automation-opendesign'
+                port: http
+            middlewares:
+              - name: oauth2-proxy-auth
+                namespace: security
+              - name: '{{ .Values.release_name }}-automation-opendesign-basic'
+          - match: Host(`automation-opendesign.{{ .Values.gateway_hostname }}`) && PathPrefix(`/oauth2/`)
+            kind: Rule
+            services:
+              - name: oauth2-proxy
+                namespace: security
+                port: http
+
+  basic-auth:
+    forceRename: '{{ .Values.release_name }}-automation-opendesign-basic'
+    manifest:
+      apiVersion: traefik.io/v1alpha1
+      kind: Middleware
+      metadata:
+        name: '{{ .Values.release_name }}-automation-opendesign-basic'
+      spec:
+        headers:
+          customRequestHeaders:
+            # oauth2-proxy has already identified the user; this is the daemon's
+            # own Basic credential, and the browser never sees a prompt for it.
+            Authorization: 'Basic {{ printf "open-design:%s" (.StateValues.security_github_client_secret | sha256sum | trunc 32) | b64enc }}'

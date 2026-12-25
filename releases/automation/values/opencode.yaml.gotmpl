@@ -96,6 +96,14 @@ controllers:
             value: 'http://{{ .Values.release_name }}-automation-mcp-n8n.automation.svc.cluster.local:8080/mcp'
           - name: OPENCODE_N8N_MCP_TOKEN
             value: '{{ .StateValues.security_github_client_secret | sha256sum | trunc 32 }}'
+          # OpenDesign: the design workspace's MCP server runs as the mcp sidecar
+          # of the automation-opendesign pod. OpenCode v2 merges this environment
+          # document over the baked /etc/opencode/opencode.json, so the server
+          # registration and its permission stay a values edit rather than an
+          # adapter image rebuild. The server key keeps its hyphen: the agent sees
+          # open-design_<tool> actions.
+          - name: OPENCODE_CONFIG_CONTENT
+            value: '{{ dict "mcp" (dict "servers" (dict "open-design" (dict "type" "remote" "url" (printf "http://%s-automation-opendesign.automation.svc.cluster.local:8080/mcp" .Values.release_name) "oauth" false "timeout" (dict "startup" 30000 "catalog" 60000 "execution" 300000)))) "permissions" (list (dict "action" "open-design_*" "resource" "*" "effect" "allow")) | toJson }}'
 
           # Never fall back to a prompt: nothing is watching one.
           - name: GIT_TERMINAL_PROMPT
@@ -451,6 +459,15 @@ networkpolicies:
             - podSelector:
                 matchLabels:
                   app.kubernetes.io/name: mcpserver
+          ports:
+            - protocol: TCP
+              port: 8080
+        # The OpenDesign MCP sidecar, the only non-MCPServer pod admitted here.
+        - to:
+            - podSelector:
+                matchLabels:
+                  app.kubernetes.io/controller: main
+                  app.kubernetes.io/instance: '{{ .Values.release_name }}-automation-opendesign'
           ports:
             - protocol: TCP
               port: 8080
