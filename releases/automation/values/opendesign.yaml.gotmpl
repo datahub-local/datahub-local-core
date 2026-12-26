@@ -7,6 +7,10 @@
 # Streamable HTTP on 8080. The sidecar reads the daemon's CLI from the same OCI
 # image mounted read-only, keeping the upstream image unmodified.
 
+# OpenDesign's Local AI runtime spawns the OpenCode v1 CLI; the shared adapter
+# image is v2 and not compatible with those v1 flags.
+{{- $litellmBaseUrl := printf "http://%s-data-litellm.data.svc.cluster.local:4000/v1" .Values.release_name }}
+
 fullnameOverride: '{{ .Values.release_name }}-automation-opendesign'
 
 defaultPodOptions:
@@ -35,32 +39,17 @@ controllers:
         pre.hook.backup.velero.io/timeout: 15m
     initContainers:
       # Server-side UI config cannot be set from the browser: seed the local
-      # OpenCode agent and the DeepSeek V4.1 Flash max-reasoning selection on
-      # first start, preserving any later user choice already on the volume.
+      # OpenCode agent, the DeepSeek V4.1 Flash max-reasoning selection and the
+      # Custom Image API provider on first start, preserving any later user
+      # choice already on the volume.
       seed-config:
         image:
           repository: ghcr.io/nexu-io/od
           tag: '{{ index .StateValues.container_image_version "ghcr.io/nexu-io/od" }}'
-        command: ["node", "-e"]
-        args:
-          - |
-            const fs = require('node:fs');
-            const file = '/data/app-config.json';
-            let config = {};
-            try { config = JSON.parse(fs.readFileSync(file, 'utf8')); } catch {}
-            if (config.onboardingCompleted === undefined) config.onboardingCompleted = true;
-            if (config.agentId == null) config.agentId = 'opencode';
-            config.agentModels = config.agentModels ?? {};
-            const current = config.agentModels.opencode ?? {};
-            config.agentModels.opencode = {
-              ...current,
-              model: current.model ?? 'litellm/deepseek-v4.1-flash',
-              reasoning: current.reasoning ?? 'max',
-            };
-            if (config.designSystemId === undefined) config.designSystemId = 'default';
-            fs.mkdirSync('/data/opencode-home', { recursive: true });
-            fs.writeFileSync(`${file}.tmp`, `${JSON.stringify(config, null, 2)}\n`);
-            fs.renameSync(`${file}.tmp`, file);
+        command: ["node", "/app/apps/daemon/dist/opendesign-seed-config.mjs"]
+        env:
+          OD_DATA_DIR: /data
+          LITELLM_BASE_URL: '{{ $litellmBaseUrl }}'
         securityContext:
           allowPrivilegeEscalation: false
           readOnlyRootFilesystem: true
@@ -89,8 +78,15 @@ controllers:
           OPENCODE_CONFIG: /opt/opencode-config/opencode.json
           OPENCODE_DISABLE_AUTOUPDATE: "true"
           OPENCODE_DISABLE_MODELS_FETCH: "true"
-          LITELLM_BASE_URL: 'http://{{ .Values.release_name }}-data-litellm.data.svc.cluster.local:4000/v1'
+          LITELLM_BASE_URL: '{{ $litellmBaseUrl }}'
           LITELLM_API_KEY:
+            valueFrom:
+              secretKeyRef:
+                name: litellm-auth-credentials
+                key: API_KEY
+          # OpenDesign's Media providers use this key for its Custom Image API
+          # provider (base URL and model are seeded into media-config.json).
+          OD_CUSTOM_IMAGE_API_KEY:
             valueFrom:
               secretKeyRef:
                 name: litellm-auth-credentials
@@ -201,6 +197,11 @@ configMaps:
     data:
       opendesign-backup.mjs: |
         {{- readFile "../files/scripts/opendesign/opendesign-backup.mjs" | nindent 8 }}
+  seed-script:
+    enabled: true
+    data:
+      opendesign-seed-config.mjs: |
+        {{- readFile "../files/scripts/opendesign/opendesign-seed-config.mjs" | nindent 8 }}
   opencode-config:
     enabled: true
     data:
@@ -269,6 +270,15 @@ persistence:
         main:
           - path: /app/apps/daemon/dist/opendesign-backup.mjs
             subPath: opendesign-backup.mjs
+            readOnly: true
+  seed-script:
+    type: configMap
+    identifier: seed-script
+    advancedMounts:
+      main:
+        seed-config:
+          - path: /app/apps/daemon/dist/opendesign-seed-config.mjs
+            subPath: opendesign-seed-config.mjs
             readOnly: true
   tmp:
     type: emptyDir
