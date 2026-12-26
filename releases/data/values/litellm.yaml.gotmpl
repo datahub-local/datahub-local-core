@@ -249,6 +249,114 @@ proxy_config:
       model_info:
         mode: image_generation
 
+  # Every active MCP server is published through LiteLLM's MCP gateway at
+  # https://data-litellm.<gateway_hostname>/mcp (and /<alias>/mcp). Clients
+  # authenticate to LiteLLM with OAuth or a virtual key; LiteLLM authenticates
+  # upstream where the server needs it. See
+  # openspec/specs/litellm-mcp-gateway/spec.md for the catalog contract.
+  mcp_servers:
+    k8s:
+      url: http://{{ .Values.release_name }}-automation-mcp-k8s.automation.svc.cluster.local:8080/mcp
+      transport: http
+      auth_type: none
+      allow_all_keys: true
+      timeout: 60
+    github:
+      # The Service's proxy mints the manager App token per request.
+      url: http://{{ .Values.release_name }}-automation-mcp-github.automation.svc.cluster.local:8080/mcp
+      transport: http
+      auth_type: none
+      allow_all_keys: true
+      timeout: 60
+    trino:
+      url: http://{{ .Values.release_name }}-automation-mcp-trino.automation.svc.cluster.local:8080/mcp
+      transport: http
+      auth_type: none
+      allow_all_keys: true
+      timeout: 120
+    firecrawl:
+      # The server's own stateless HTTP transport; its allowed-hosts list
+      # includes this FQDN. Keep the three-tool surface every client expects.
+      url: http://{{ .Values.release_name }}-automation-mcp-firecrawl-http.automation.svc.cluster.local:8080/mcp
+      transport: http
+      auth_type: none
+      allow_all_keys: true
+      allowed_tools:
+        - firecrawl_scrape
+        - firecrawl_search
+        - firecrawl_map
+      timeout: 300
+    n8n:
+      # supergateway exposes n8n-mcp's tokenless stdio server; LiteLLM is the
+      # only admission gate.
+      url: http://{{ .Values.release_name }}-automation-mcp-n8n.automation.svc.cluster.local:8080/mcp
+      transport: http
+      auth_type: none
+      allow_all_keys: true
+      timeout: 60
+    postgres:
+      url: http://{{ .Values.release_name }}-automation-mcp-postgres.automation.svc.cluster.local:8080/mcp
+      transport: http
+      auth_type: none
+      allow_all_keys: true
+      timeout: 120
+    argocd:
+      url: http://{{ .Values.release_name }}-automation-mcp-argocd.automation.svc.cluster.local:8080/mcp
+      transport: http
+      auth_type: none
+      allow_all_keys: true
+      timeout: 60
+    grafana:
+      url: http://{{ .Values.release_name }}-automation-mcp-grafana.automation.svc.cluster.local:8080/mcp
+      transport: http
+      auth_type: none
+      allow_all_keys: true
+      timeout: 60
+    slack:
+      url: http://{{ .Values.release_name }}-automation-mcp-slack.automation.svc.cluster.local:8080/mcp
+      transport: http
+      auth_type: none
+      allow_all_keys: true
+      timeout: 60
+    opendesign:
+      # The sidecar ingress NetworkPolicy admits the LiteLLM Pod on 8080.
+      url: http://{{ .Values.release_name }}-automation-opendesign.automation.svc.cluster.local:8080/mcp
+      transport: http
+      auth_type: none
+      allow_all_keys: true
+      timeout: 300
+    opencode:
+      # run_task can hold a call open for up to 300s; leave headroom above it.
+      url: http://{{ .Values.release_name }}-automation-opencode-mcp.automation.svc.cluster.local:8080/mcp
+      transport: http
+      auth_type: none
+      allow_all_keys: true
+      timeout: 900
+    homelab_facts:
+      url: http://datahub-local-ai-mcp-homelab-facts.automation.svc.cluster.local:8080/mcp
+      transport: http
+      auth_type: none
+      allow_all_keys: true
+      timeout: 60
+    semantic:
+      url: http://datahub-local-ai-mcp-semantic.automation.svc.cluster.local:8080/mcp
+      transport: http
+      auth_type: none
+      allow_all_keys: true
+      timeout: 60
+    semantic_finance:
+      url: http://datahub-local-ai-mcp-semantic-finance.automation.svc.cluster.local:8080/mcp
+      transport: http
+      auth_type: none
+      allow_all_keys: true
+      timeout: 60
+    utils:
+      url: http://datahub-local-ai-mcp-utils.automation.svc.cluster.local:8080/mcp
+      transport: http
+      auth_type: none
+      allow_all_keys: true
+      timeout: 60
+
   general_settings:
     master_key: os.environ/PROXY_MASTER_KEY
     # Shares rate limits, budgets and router state across workers; dbs 0-1 are taken.

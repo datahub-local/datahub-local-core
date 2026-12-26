@@ -263,22 +263,37 @@ controllers:
     strategy: RollingUpdate
     serviceAccount:
       name: default
-    # No MCPServer CR: the catalog cannot carry an Authorization header and this
-    # server refuses to start without one. Hermes and OpenCode send it themselves.
+    # n8n-mcp's HTTP mode refuses to start without AUTH_TOKEN, which would put a
+    # bearer in LiteLLM and the other clients. Its stdio mode needs none; wrap
+    # it in supergateway and let LiteLLM gate external access while the ingress
+    # NetworkPolicy admits only the gateway and the existing internal callers.
     extraSelectorLabels:
       app.kubernetes.io/name: mcpserver
     containers:
       main:
         image:
-          repository: ghcr.io/czlonkowski/n8n-mcp
-          tag: '{{ index .StateValues.container_image_version "ghcr.io/czlonkowski/n8n-mcp" }}'
+          repository: supercorp/supergateway
+          tag: '{{ index .StateValues.container_image_version "supercorp/supergateway" }}'
+        args:
+          - --stdio
+          - "node /n8n-mcp/app/dist/mcp/stdio-wrapper.js"
+          - --outputTransport
+          - streamableHttp
+          - --stateful
+          - --port
+          - "8080"
+          - --host
+          - "0.0.0.0"
+          - --healthEndpoint
+          - /healthz
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: ["ALL"]
+          runAsUser: 1000
+          runAsGroup: 1000
         env:
-          - name: MCP_MODE
-            value: http
-          - name: HOST
-            value: 0.0.0.0
-          - name: PORT
-            value: "8080"
           - name: NODE_ENV
             value: production
           # The SSRF gate covers N8N_API_URL, and strict refuses every RFC1918
@@ -292,36 +307,36 @@ controllers:
               secretKeyRef:
                 name: n8n-secrets
                 key: N8N_API_KEY
-          # The same derived value as OPENCODE_SERVER_PASSWORD, so neither client
-          # has a credential of its own to hold.
-          - name: AUTH_TOKEN
-            value: '{{ .StateValues.security_github_client_secret | sha256sum | trunc 32 }}'
           # The tool whose reads and writes both return decrypted credentials;
           # upstream recommends removing it whole rather than filtering it.
           - name: DISABLED_TOOLS
             value: n8n_manage_credentials
+          - name: HOME
+            value: /tmp
         probes:
-          # /health is answered before authentication; /mcp is not.
           readiness:
             enabled: true
             type: HTTP
-            path: /health
+            path: /healthz
             port: 8080
+            spec:
+              initialDelaySeconds: 3
+              periodSeconds: 5
           liveness:
             enabled: true
             type: HTTP
-            path: /health
+            path: /healthz
             port: 8080
             spec:
-              initialDelaySeconds: 10
-              periodSeconds: 15
+              initialDelaySeconds: 15
+              periodSeconds: 30
         resources:
           requests:
             cpu: 100m
             memory: 256Mi
           limits:
             cpu: 500m
-            memory: 1Gi
+            memory: 2Gi
 
   postgres:
     strategy: RollingUpdate
@@ -484,6 +499,46 @@ persistence:
         main:
           - path: /etc/kubernetes-mcp-server/conf.d
             readOnly: true
+  # supergateway runs n8n-mcp's stdio wrapper, so it needs the image tree; an
+  # image volume supplies it without a second image build.
+  n8n-image:
+    type: image
+    image:
+      repository: ghcr.io/czlonkowski/n8n-mcp
+      tag: '{{ index .StateValues.container_image_version "ghcr.io/czlonkowski/n8n-mcp" }}'
+    pullPolicy: IfNotPresent
+    advancedMounts:
+      n8n:
+        main:
+          - path: /n8n-mcp
+  n8n-tmp:
+    type: emptyDir
+    sizeLimit: 512Mi
+    advancedMounts:
+      n8n:
+        main:
+          - path: /tmp
+
+networkpolicies:
+  n8n-ingress:
+    enabled: true
+    type: native
+    controller: n8n
+    policyTypes:
+      - Ingress
+    rules:
+      ingress:
+        # Only the LiteLLM MCP gateway calls n8n; it is the single entry point.
+        - from:
+            - namespaceSelector:
+                matchLabels:
+                  kubernetes.io/metadata.name: data
+              podSelector:
+                matchLabels:
+                  app.kubernetes.io/name: litellm
+          ports:
+            - protocol: TCP
+              port: 8080
 
 rawResources:
   mcp-k8s-rbac:

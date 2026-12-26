@@ -84,19 +84,29 @@ public URL. No new Secret SHALL be created.
 
 `automation` SHALL select the OpenDesign Pod with native NetworkPolicies: ingress
 to 7456 from `10.42.0.0/16` and `192.168.31.0/24`, ingress to 8080 only from the
-OpenCode `server` Pod, and egress only DNS to `kube-system/kube-dns` plus TCP
-4000 to the `data` namespace Pod labeled `app.kubernetes.io/name: litellm`. The
-OpenCode `server` egress policy SHALL admit the OpenDesign Pod on 8080.
+`data` namespace Pod labeled `app.kubernetes.io/name: litellm`, and egress only
+DNS to `kube-system/kube-dns` plus TCP 4000 to the `data` namespace Pod labeled
+`app.kubernetes.io/name: litellm`. The OpenCode `server` Pod SHALL NOT have
+direct ingress to the MCP sidecar or direct egress to the OpenDesign Pod.
 
 #### Scenario: Only Traefik and OpenCode reach the pod
 
-- **WHEN** a Pod outside those selectors connects to 7456 or 8080
+- **WHEN** a Pod outside the Traefik or LiteLLM selectors connects to 7456 or 8080
 - **THEN** the NetworkPolicy denies it
 
 #### Scenario: OpenCode reaches the MCP sidecar
 
-- **WHEN** the OpenCode `server` Pod connects to the OpenDesign Service on 8080
-- **THEN** the egress and ingress policies both admit the call
+- **WHEN** the OpenCode `server` Pod calls the OpenDesign MCP server through
+  LiteLLM
+- **THEN** the LiteLLM gateway reaches the sidecar and returns its tools
+- **AND** OpenCode has no direct egress to the OpenDesign Pod
+
+#### Scenario: LiteLLM reaches the MCP sidecar
+
+- **WHEN** the `data` namespace LiteLLM Pod connects to the OpenDesign Service
+  on 8080
+- **THEN** the ingress policy admits the call
+- **AND** the MCP handshake succeeds
 
 #### Scenario: The OpenCode CLI reaches LiteLLM
 
@@ -108,11 +118,12 @@ OpenCode `server` egress policy SHALL admit the OpenDesign Pod on 8080.
 
 The OpenCode `server` Deployment SHALL set `OPENCODE_CONFIG_CONTENT` to a JSON
 document registering the remote MCP server `open-design` at
-`http://{{ .Values.release_name }}-automation-opendesign.automation.svc.cluster.local:8080/mcp`
-with `oauth: false` and startup/catalog/execution timeouts 30s/60s/300s, plus an
-allow permission rule for `open-design_*`. The deployment SHALL NOT bake the server
-into the adapter image or rebuild it. The existing Firecrawl, Kubernetes and n8n
-servers and the adapter's other configuration SHALL remain in effect.
+`http://{{ .Values.release_name }}-data-litellm.data.svc.cluster.local:4000/opendesign/mcp`
+with `oauth: false`, `x-litellm-api-key: Bearer {env:LITELLM_API_KEY}`, and
+startup/catalog/execution timeouts 30s/60s/300s, plus an allow permission rule
+for `open-design_*`. The deployment SHALL NOT bake the server into the adapter
+image or rebuild it. The existing Firecrawl, Kubernetes and n8n servers SHALL
+also point at LiteLLM per-server paths and remain in effect.
 
 #### Scenario: OpenCode sees the server without losing the others
 
@@ -123,8 +134,9 @@ servers and the adapter's other configuration SHALL remain in effect.
 #### Scenario: Tools carry the server name
 
 - **WHEN** OpenCode exposes OpenDesign's tools to the model
-- **THEN** their actions are named `open-design_<tool>`
-- **AND** a tool call reaches the OpenDesign daemon and returns project data
+- **THEN** their actions are named `open-design_opendesign-<tool>`
+- **AND** a tool call reaches the OpenDesign daemon through LiteLLM and returns
+  project data
 
 ### Requirement: Health reflects both containers
 

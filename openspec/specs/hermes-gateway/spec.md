@@ -74,16 +74,16 @@ The chart's NetworkPolicy SHALL stay enabled and its `/spec/egress` list SHALL b
 emits either `0.0.0.0/0` except RFC1918 or an allow-all and has no "no internet" switch; a strategic
 merge would keep the public rule, so the patch replaces the list.
 
-Egress SHALL allow DNS to `kube-system`'s kube-dns, the `app.kubernetes.io/name: mcpserver` pods on
-8080, LiteLLM on 4000, the `security` egress proxy on 3128, and `192.168.31.0/24` on 443. That last
-rule is dex: the Webapp's OIDC issuer is published through Traefik, which runs hostNetwork, so the
-issuer hostname resolves to an RFC1918 node address that no Service selector can match. No rule SHALL
-allow a general public address. Ingress SHALL stay limited to the Webapp listener on 9120 from
-Traefik's node network and the pod CIDR.
+Egress SHALL allow DNS to `kube-system`'s kube-dns, LiteLLM on 4000, the `security` egress proxy on
+3128, and `192.168.31.0/24` on 443. That last rule is dex: the Webapp's OIDC issuer is published
+through Traefik, which runs hostNetwork, so the issuer hostname resolves to an RFC1918 node address
+that no Service selector can match. No direct `app.kubernetes.io/name: mcpserver` rule SHALL exist;
+LiteLLM is the sole MCP entry point. No rule SHALL allow a general public address. Ingress SHALL
+stay limited to the Webapp listener on 9120 from Traefik's node network and the pod CIDR.
 
 The gateway SHALL set `HTTP_PROXY` and `HTTPS_PROXY` to the proxy Service and `NO_PROXY` to the
-cluster and gateway-host suffix, so LiteLLM, the MCP pods, the API server and dex bypass the proxy
-while Slack, GitHub and PyPI go through it.
+cluster and gateway-host suffix, so LiteLLM, the API server and dex bypass the proxy while Slack,
+GitHub and PyPI go through it.
 
 #### Scenario: There is no direct path to the internet
 
@@ -109,51 +109,37 @@ while Slack, GitHub and PyPI go through it.
 
 ### Requirement: MCP tools are the namespace's own Sympozium servers
 
-`config.mcp_servers` SHALL register the namespace's Sympozium MCP servers as HTTP MCP endpoints on
-port 8080, and the NetworkPolicy SHALL allow egress to the `app.kubernetes.io/name: mcpserver` pods
-on that port. Seven of them are the shared `…-mcp-*` Services the Sympozium agents already
-use; their stdio bridge speaks MCP over HTTP and needs no credential the Deployments do not already
-mount. The `slack` entry is a tool surface on top of the built-in channel, which keeps its own Socket
-Mode connection.
-
-The seventh, `firecrawl`, SHALL point at a dedicated
-`…-mcp-firecrawl-http` Service running `ghcr.io/firecrawl/firecrawl-mcp-server` in its own
-stateless HTTP mode, which proxies the self-hosted Firecrawl API in `data`. It SHALL expose only the
-scrape, search and map tools through the server's `tools.include` filter, and SHALL need no Firecrawl
-account key. Like `github`, it SHALL bypass the stdio bridge, because the bridge forwards
-each client's `initialize` to one long-lived child and misroutes this server's replies. The gateway
-SHALL disable the native `web` and `browser` toolsets on every platform through
-`config.agent.disabled_toolsets`, so those tools are not offered on Slack, CLI, dashboard or cron
-surfaces. Slack SHALL be reached through the egress proxy, whose allowlist carries `.slack.com`;
-there SHALL be no direct public rule for it.
-
-`github` SHALL instead point at a dedicated `…-mcp-github` Service running the upstream
-server in its `http` mode, because the bridge re-sends `initialize` to a long-lived child and
-`github-mcp-server` v2 rejects the duplicate. Nothing in that pod SHALL hold a credential: a proxy
-sidecar on the Service port SHALL mint the manager App's installation token per request and add the
-`Authorization` header, since `http` mode ignores an environment token. The server SHALL listen on
-loopback only, and its `github` toolset SHALL exclude `create_repository`, `fork_repository`,
-`delete_repository`, `delete_file` and `merge_pull_request`.
-
-The catalog entry `mcp-github` SHALL point at that same Service over `http` rather than run its own
-`stdio` instance, so agents and the gateway authenticate as one identity and no personal access
-token reaches a pod.
+`config.mcp_servers` SHALL register the MCP servers through LiteLLM at
+`http://{{ .Values.release_name }}-data-litellm.data.svc.cluster.local:4000/<alias>/mcp`, each with
+`headers: {x-litellm-api-key: "Bearer ${env:OPENAI_API_KEY}"}`, so LiteLLM is the single MCP entry
+point and no upstream MCP credential reaches the gateway ConfigMap. The server entries are `k8s`,
+`argocd`, `github`, `grafana`, `postgres`, `trino`, `slack`, `firecrawl`, `opencode` and `n8n`;
+their upstream implementations remain the namespace's shared `…-mcp-*` Services, the dedicated
+`…-mcp-firecrawl-http` Service (self-hosted Firecrawl API in `data`), the `…-mcp-github` proxy
+(minting the manager App token per request), and the `opencode` shim. The `firecrawl` entry SHALL
+keep only `firecrawl-firecrawl_scrape`, `firecrawl-firecrawl_search` and `firecrawl-firecrawl_map`
+in its `tools.include`, matching LiteLLM's `<alias>-<tool>` naming and LiteLLM's three-tool
+`allowed_tools`; its `github` tools SHALL exclude `create_repository`, `fork_repository`,
+`delete_repository`, `delete_file` and `merge_pull_request`. The gateway SHALL disable the native
+`web` and `browser` toolsets on every platform through `config.agent.disabled_toolsets`, so those
+tools are not offered on Slack, CLI, dashboard or cron surfaces. Slack SHALL be reached through
+the egress proxy, whose allowlist carries `.slack.com`; there SHALL be no direct public rule for it.
 
 #### Scenario: The agent discovers the namespace's tools
 
 - **WHEN** the gateway enumerates MCP tools
-- **THEN** every registered server completes the MCP handshake and reports its tools
+- **THEN** every registered LiteLLM endpoint completes the MCP handshake and reports its tools
 
 #### Scenario: github uses its own transport
 
 - **WHEN** the gateway connects to `github`
-- **THEN** it reaches the dedicated HTTP instance rather than the shared stdio bridge
+- **THEN** LiteLLM routes the call to the dedicated HTTP instance rather than the shared stdio bridge
 - **AND** the request carries the token from the Pod environment
 
 #### Scenario: Firecrawl is reachable through the bridge
 
 - **WHEN** the gateway connects to `firecrawl`
-- **THEN** it reaches the bridge in its own namespace on 8080
+- **THEN** LiteLLM routes the call to the bridge in its own namespace on 8080
 - **AND** a scrape returns page markdown from the self-hosted API in `data`
 
 #### Scenario: Firecrawl replaces the native web tools

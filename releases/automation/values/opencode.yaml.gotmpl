@@ -10,6 +10,8 @@
 # shim are stateless. See openspec/changes/add-opencode-agent/design.md.
 
 fullnameOverride: '{{ .Values.release_name }}-automation-opencode'
+{{- $litellmMcpBase := printf "http://%s-data-litellm.data.svc.cluster.local:4000" .Values.release_name }}
+{{- $litellmMcpHeaders := dict "x-litellm-api-key" "Bearer {env:LITELLM_API_KEY}" }}
 
 defaultPodOptions:
   automountServiceAccountToken: false
@@ -81,29 +83,25 @@ controllers:
             value: litellm/glm-5.3-flash
           # No GITHUB_TOKEN: the git helper and the gh wrapper mint from the minter.
           # The baked config names the server as {env:OPENCODE_FIRECRAWL_MCP_URL};
-          # the Service address is the one value the image cannot know.
+          # all MCP traffic goes through LiteLLM, the single entry point.
           - name: OPENCODE_FIRECRAWL_MCP_URL
-            value: 'http://{{ .Values.release_name }}-automation-mcp-firecrawl-http.automation.svc.cluster.local:8080/mcp'
+            value: '{{ $litellmMcpBase }}/firecrawl/mcp'
           # The cluster surface. The server has no route to the Kubernetes API and
           # no client credential, so this read-only MCP server is the only way it
           # can see what it changed.
           - name: OPENCODE_K8S_MCP_URL
-            value: 'http://{{ .Values.release_name }}-automation-mcp-k8s.automation.svc.cluster.local:8080/mcp'
-          # n8n workflow authoring. The server refuses to start without a bearer,
-          # so the same derived value as the OpenCode server password below is
-          # sent as the header.
+            value: '{{ $litellmMcpBase }}/k8s/mcp'
+          # n8n workflow authoring, through the LiteLLM gateway.
           - name: OPENCODE_N8N_MCP_URL
-            value: 'http://{{ .Values.release_name }}-automation-mcp-n8n.automation.svc.cluster.local:8080/mcp'
-          - name: OPENCODE_N8N_MCP_TOKEN
-            value: '{{ .StateValues.security_github_client_secret | sha256sum | trunc 32 }}'
-          # OpenDesign: the design workspace's MCP server runs as the mcp sidecar
-          # of the automation-opendesign pod. OpenCode v2 merges this environment
-          # document over the baked /etc/opencode/opencode.json, so the server
-          # registration and its permission stay a values edit rather than an
-          # adapter image rebuild. The server key keeps its hyphen: the agent sees
-          # open-design_<tool> actions.
+            value: '{{ $litellmMcpBase }}/n8n/mcp'
+          # OpenCode v2 merges this environment document over the baked
+          # /etc/opencode/opencode.json. Every server (fc, k8s, n8n, open-design)
+          # is overridden to the LiteLLM per-server path with the read-only
+          # LiteLLM key header; the baked fc_* permission names gain LiteLLM's
+          # server prefix, so the three Firecrawl tools are allowed under their
+          # new action names too.
           - name: OPENCODE_CONFIG_CONTENT
-            value: '{{ dict "mcp" (dict "servers" (dict "open-design" (dict "type" "remote" "url" (printf "http://%s-automation-opendesign.automation.svc.cluster.local:8080/mcp" .Values.release_name) "oauth" false "timeout" (dict "startup" 30000 "catalog" 60000 "execution" 300000)))) "permissions" (list (dict "action" "open-design_*" "resource" "*" "effect" "allow")) | toJson }}'
+            value: '{{ dict "mcp" (dict "servers" (dict "fc" (dict "type" "remote" "url" (printf "%s/firecrawl/mcp" $litellmMcpBase) "oauth" false "headers" $litellmMcpHeaders "timeout" (dict "startup" 30000 "catalog" 30000 "execution" 600000)) "k8s" (dict "type" "remote" "url" (printf "%s/k8s/mcp" $litellmMcpBase) "oauth" false "headers" $litellmMcpHeaders "timeout" (dict "startup" 30000 "catalog" 30000 "execution" 120000)) "n8n" (dict "type" "remote" "url" (printf "%s/n8n/mcp" $litellmMcpBase) "oauth" false "headers" $litellmMcpHeaders "timeout" (dict "startup" 30000 "catalog" 60000 "execution" 300000)) "open-design" (dict "type" "remote" "url" (printf "%s/opendesign/mcp" $litellmMcpBase) "oauth" false "headers" $litellmMcpHeaders "timeout" (dict "startup" 30000 "catalog" 60000 "execution" 300000)))) "permissions" (list (dict "action" "open-design_*" "resource" "*" "effect" "allow") (dict "action" "fc_firecrawl-firecrawl_scrape" "resource" "*" "effect" "allow") (dict "action" "fc_firecrawl-firecrawl_search" "resource" "*" "effect" "allow") (dict "action" "fc_firecrawl-firecrawl_map" "resource" "*" "effect" "allow")) | toJson }}'
 
           # Never fall back to a prompt: nothing is watching one.
           - name: GIT_TERMINAL_PROMPT
@@ -454,23 +452,6 @@ networkpolicies:
           ports:
             - protocol: TCP
               port: 4000
-        # The Firecrawl bridge in this namespace: search and scrape only.
-        - to:
-            - podSelector:
-                matchLabels:
-                  app.kubernetes.io/name: mcpserver
-          ports:
-            - protocol: TCP
-              port: 8080
-        # The OpenDesign MCP sidecar, the only non-MCPServer pod admitted here.
-        - to:
-            - podSelector:
-                matchLabels:
-                  app.kubernetes.io/controller: main
-                  app.kubernetes.io/instance: '{{ .Values.release_name }}-automation-opendesign'
-          ports:
-            - protocol: TCP
-              port: 8080
         - to:
             - namespaceSelector:
                 matchLabels:
@@ -584,11 +565,18 @@ networkpolicies:
     rules:
       ingress:
         # Hermes, Sympozium agent runs and post-run hooks all live in this
-        # namespace; their egress policies select these Pods on 8080.
+        # namespace; their egress policies select these Pods on 8080. LiteLLM's
+        # MCP gateway in `data` is the external entry point.
         - from:
             - namespaceSelector:
                 matchLabels:
                   kubernetes.io/metadata.name: automation
+            - namespaceSelector:
+                matchLabels:
+                  kubernetes.io/metadata.name: data
+              podSelector:
+                matchLabels:
+                  app.kubernetes.io/name: litellm
           ports:
             - protocol: TCP
               port: 8080

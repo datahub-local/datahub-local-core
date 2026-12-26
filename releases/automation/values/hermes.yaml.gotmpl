@@ -205,9 +205,9 @@ config:
     default: deepseek-v4.1-flash
   terminal:
     backend: local
-  # Sympozium's MCP servers already run in this namespace and their stdio
-  # adapter serves MCP over HTTP on 8080. `slack` here is an extra tool surface,
-  # distinct from the built-in channel, which keeps its own Socket Mode socket.
+  # Every MCP server is reached through LiteLLM, the single entry point. The
+  # read-only LiteLLM key (OPENAI_API_KEY from litellm-auth-credentials) is the
+  # gateway credential; no upstream MCP credential lives here.
   # The Hermes and bridge ceilings are pinned here, mcp.yaml.gotmpl and
   # opencode.yaml.gotmpl; server-internal ones live in datahub-local-ai-mcp.
   # Order is server-internal < MCPServer.spec.timeout < this timeout, with
@@ -215,57 +215,67 @@ config:
   # one. The per-server table is in datahub-local-ai-mcp/docs/deployment.md.
   mcp_servers:
     k8s:
-      url: http://{{ .Values.release_name }}-automation-mcp-k8s.automation.svc.cluster.local:8080/mcp
+      url: http://{{ .Values.release_name }}-data-litellm.data.svc.cluster.local:4000/k8s/mcp
+      headers:
+        x-litellm-api-key: "Bearer ${env:OPENAI_API_KEY}"
       timeout: 60
     argocd:
-      url: http://{{ .Values.release_name }}-automation-mcp-argocd.automation.svc.cluster.local:8080/mcp
+      url: http://{{ .Values.release_name }}-data-litellm.data.svc.cluster.local:4000/argocd/mcp
+      headers:
+        x-litellm-api-key: "Bearer ${env:OPENAI_API_KEY}"
       timeout: 60
     github:
-      # No header: the proxy mints the token per request.
-      url: http://{{ .Values.release_name }}-automation-mcp-github.automation.svc.cluster.local:8080/mcp
+      url: http://{{ .Values.release_name }}-data-litellm.data.svc.cluster.local:4000/github/mcp
+      headers:
+        x-litellm-api-key: "Bearer ${env:OPENAI_API_KEY}"
       timeout: 60
     grafana:
-      url: http://{{ .Values.release_name }}-automation-mcp-grafana.automation.svc.cluster.local:8080/mcp
+      url: http://{{ .Values.release_name }}-data-litellm.data.svc.cluster.local:4000/grafana/mcp
+      headers:
+        x-litellm-api-key: "Bearer ${env:OPENAI_API_KEY}"
       timeout: 60
     postgres:
-      url: http://{{ .Values.release_name }}-automation-mcp-postgres.automation.svc.cluster.local:8080/mcp
+      url: http://{{ .Values.release_name }}-data-litellm.data.svc.cluster.local:4000/postgres/mcp
+      headers:
+        x-litellm-api-key: "Bearer ${env:OPENAI_API_KEY}"
       timeout: 120
     trino:
-      url: http://{{ .Values.release_name }}-automation-mcp-trino.automation.svc.cluster.local:8080/mcp
+      url: http://{{ .Values.release_name }}-data-litellm.data.svc.cluster.local:4000/trino/mcp
+      headers:
+        x-litellm-api-key: "Bearer ${env:OPENAI_API_KEY}"
       timeout: 120
     slack:
-      url: http://{{ .Values.release_name }}-automation-mcp-slack.automation.svc.cluster.local:8080/mcp
+      url: http://{{ .Values.release_name }}-data-litellm.data.svc.cluster.local:4000/slack/mcp
+      headers:
+        x-litellm-api-key: "Bearer ${env:OPENAI_API_KEY}"
       timeout: 60
     firecrawl:
-      # The server's own stateless HTTP transport, not the stdio bridge: the
-      # bridge misroutes replies for this server (a call can hang to timeout).
-      url: http://{{ .Values.release_name }}-automation-mcp-firecrawl-http.automation.svc.cluster.local:8080/mcp
-      # 300s is explicit because the Firecrawl API can legitimately run past the
-      # 60s catalog bridge. Hermes connects directly, so 300 is its limit here.
+      url: http://{{ .Values.release_name }}-data-litellm.data.svc.cluster.local:4000/firecrawl/mcp
+      headers:
+        x-litellm-api-key: "Bearer ${env:OPENAI_API_KEY}"
       timeout: 300
       # FastMCP stateless mode closes the GET event stream, which Hermes reads as
-      # a failed keepalive and tears down the transport mid-call. The transport
-      # has no session to refresh, so keep the probe out of normal use.
+      # a failed keepalive and tears down the transport mid-call. Keep the probe
+      # out of normal use.
       keepalive_interval: 3600
-      # toolsAllow only filters what Sympozium registers for its own agents.
-      # Hermes connects directly, so it needs its own include list.
+      # LiteLLM prefixes every tool with the server alias; keep the same three
+      # Firecrawl tools the gateway allows.
       tools:
         include:
-          - firecrawl_scrape
-          - firecrawl_search
-          - firecrawl_map
+          - firecrawl-firecrawl_scrape
+          - firecrawl-firecrawl_search
+          - firecrawl-firecrawl_map
     # The coding agent's shim. run_task waits up to 300s by design, so the MCP
     # client timeout has to clear that wait rather than be tuned to it.
     opencode:
-      url: http://{{ .Values.release_name }}-automation-opencode-mcp.automation.svc.cluster.local:8080/mcp
-      timeout: 900
-    # n8n workflow authoring and management. The server answers only with the
-    # derived bearer, and this ConfigMap must not carry it: the header is built
-    # from the environment below.
-    n8n:
-      url: http://{{ .Values.release_name }}-automation-mcp-n8n.automation.svc.cluster.local:8080/mcp
+      url: http://{{ .Values.release_name }}-data-litellm.data.svc.cluster.local:4000/opencode/mcp
       headers:
-        Authorization: Bearer ${env:N8N_MCP_AUTH_TOKEN}
+        x-litellm-api-key: "Bearer ${env:OPENAI_API_KEY}"
+      timeout: 900
+    n8n:
+      url: http://{{ .Values.release_name }}-data-litellm.data.svc.cluster.local:4000/n8n/mcp
+      headers:
+        x-litellm-api-key: "Bearer ${env:OPENAI_API_KEY}"
       timeout: 60
   # The built-in web and browser toolsets stay off on every surface, not only
   # Slack. platform_toolsets is per platform, so CLI and dashboard chats kept
@@ -410,10 +420,6 @@ extraEnv:
   # match what the browser reports as location.origin: https, hostname, no slash.
   - name: TASKBOARD_OPENCODE_URL
     value: 'https://automation-opencode.{{ .StateValues.gateway_hostname }}'
-  # The n8n MCP server's bearer, derived the same way as the OpenCode server
-  # password. It reaches config.yaml only as ${env:N8N_MCP_AUTH_TOKEN}.
-  - name: N8N_MCP_AUTH_TOKEN
-    value: '{{ .StateValues.security_github_client_secret | sha256sum | trunc 32 }}'
   # Every public call goes through the security proxy; the NetworkPolicy no
   # longer permits direct 443. The Slack adapter resolves HTTPS_PROXY itself
   # (gateway.trust_env defaults to true) and passes it to both the WebClient and
