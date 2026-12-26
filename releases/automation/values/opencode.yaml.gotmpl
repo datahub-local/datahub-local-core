@@ -48,6 +48,32 @@ controllers:
       nodeSelector:
         kubernetes.io/hostname: datahublocal-amd-1
         kubernetes.io/arch: amd64
+    initContainers:
+      # OpenCode loads the system /etc/opencode/opencode.json after
+      # OPENCODE_CONFIG_CONTENT, so its fc/k8s/n8n server objects would win over
+      # the inline document and lose the LiteLLM headers. Keep the image's files
+      # as the source, copy them to the writable config volume, and add the
+      # gateway header to the three baked servers before the server starts.
+      patch-mcp-config:
+        image:
+          repository: ghcr.io/datahub-local/datahub-local-ai-opencode-adapter
+          tag: '{{ index .StateValues.container_image_version "ghcr.io/datahub-local/datahub-local-ai-opencode-adapter" }}'
+        command: ["sh", "-c"]
+        args:
+          - |
+            set -eu
+            cp /etc/opencode/opencode.json /etc/opencode/oh-my-opencode-slim.json /out/
+            jq '
+              .mcp.servers.fc.headers = {"x-litellm-api-key": "Bearer {env:LITELLM_API_KEY}"}
+              | .mcp.servers.k8s.headers = {"x-litellm-api-key": "Bearer {env:LITELLM_API_KEY}"}
+              | .mcp.servers.n8n.headers = {"x-litellm-api-key": "Bearer {env:LITELLM_API_KEY}"}
+            ' /out/opencode.json > /out/opencode.json.tmp
+            mv /out/opencode.json.tmp /out/opencode.json
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: ["ALL"]
     containers:
       main:
         image:
@@ -395,6 +421,15 @@ persistence:
           - path: /opt/opencode/opencode-backup.py
             subPath: opencode-backup.py
             readOnly: true
+  config-dir:
+    type: emptyDir
+    sizeLimit: 1Mi
+    advancedMounts:
+      server:
+        patch-mcp-config:
+          - path: /out
+        main:
+          - path: /etc/opencode
   tmp:
     type: emptyDir
     sizeLimit: 1Gi
