@@ -171,6 +171,11 @@ kube-state-metrics:
         resources: ["agentruns"]
         verbs: ["list", "watch"]
 
+  # v2.21 emits *_labels metrics only for allowlisted keys; the CloudNativePG
+  # dashboard reads the node zone from kube_node_labels.
+  metricLabelsAllowlist:
+    - nodes=[topology.kubernetes.io/zone]
+
   customResourceState:
     enabled: true
     config:
