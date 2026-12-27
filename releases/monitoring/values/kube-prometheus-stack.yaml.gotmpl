@@ -19,8 +19,10 @@ prometheus:
     serviceMonitorSelectorNilUsesHelmValues: false
 
     replicas: 1
-    retention: 30d
-    # Whichever limit hits first; leaves headroom for the WAL and compaction.
+    # ~22d at the current 1.8GiB/day growth, matching the 40GB size cap.
+    retention: 22d
+    # Whichever limit hits first; 40GB on a 50Gi volume keeps fill near 80%,
+    # below the 85% PVC alert, and leaves headroom for the WAL and compaction.
     retentionSize: 40GB
 
     # StatefulSet volumeClaimTemplate: resizing later needs a manual PVC patch.
@@ -31,7 +33,7 @@ prometheus:
           accessModes: ["ReadWriteOnce"]
           resources:
             requests:
-              storage: 45Gi
+              storage: 50Gi
 
 alertmanager:
   alertmanagerSpec:
