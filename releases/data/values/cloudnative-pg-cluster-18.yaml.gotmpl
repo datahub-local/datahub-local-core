@@ -48,10 +48,12 @@ cluster:
     enabled: true
     # CNPGClusterHACritical stays on: it means the cluster has no standby left.
     # CNPGClusterHAWarning stays off because it wants two standbys, so two
-    # instances would trip it permanently.
+    # instances would trip it permanently. Nodes have no zone labels, so the
+    # zone-spread warning is permanent here.
     prometheusRule:
       excludeRules:
         - CNPGClusterHAWarning
+        - CNPGClusterZoneSpreadWarning
 
   # Read-only role for Trino; pg_read_all_data grants SELECT cluster-wide.
   roles:
