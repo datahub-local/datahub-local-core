@@ -7,11 +7,10 @@ container_image_version:
   ghcr.io/containers/kubernetes-mcp-server: v0.2.0@sha256:2435ffc744a763df4df29369b222ff4dac98a23ac10493ecf464b7ececd483e0
   ghcr.io/czlonkowski/n8n-mcp: 2.108.0@sha256:e7c6e7e0003e677353f72698af25b1c90828d1350d5b46ec7de6d0db104f8d5f
   ghcr.io/datahub-local/dagster-celery-k8s-oci: 1.11.8
-  # Both images are published multi-arch (linux/amd64, linux/arm64); these are the
-  # index digests, so the same pin schedules on either architecture. Keep the
-  # `tag@sha256:…` shape the jsonata manager proposes bumps for.
-  ghcr.io/datahub-local/datahub-local-ai-opencode-adapter: main@sha256:21d0d4b984dc36d6ffd40e4da49b53e16121d665fd2cd5f0f1a6c07fc16f1886
-  ghcr.io/datahub-local/mcp-opencode: main@sha256:8d3a413821755d63c3ae33d0ee4158d99f19fa719855b531c637db8af45f7842
+  # Our own multi-arch images (linux/amd64, linux/arm64), published to `main` by
+  # datahub-local-ai; GHCR prunes old digests, so track the moving tag.
+  ghcr.io/datahub-local/datahub-local-ai-opencode-adapter: main
+  ghcr.io/datahub-local/mcp-opencode: main
   ghcr.io/datahub-local/node-exporter-textfiles: v202608211826
   ghcr.io/datahub-local/ollama-proxy: v202608300621
   ghcr.io/firecrawl/firecrawl: 2.11.982@sha256:f73d28ccf549807628e885682b8389cfb0cb9cc87e5856cd1b7b577aaf12c97b
