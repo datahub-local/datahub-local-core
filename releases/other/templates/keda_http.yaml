@@ -1,0 +1,38 @@
+---
+apiVersion: http.keda.sh/v1beta1
+kind: InterceptorRoute
+metadata:
+  name: '{{ include "name" . }}-stirling-pdf-stirling-pdf-chart'
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  target:
+    service: '{{ include "name" . }}-stirling-pdf-stirling-pdf-chart'
+    portName: http
+  rules:
+    - hosts:
+        - 'other-stirling-pdf.{{ .Values.gateway_hostname }}'
+  scalingMetric:
+    concurrency:
+      targetValue: 100
+---
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: '{{ include "name" . }}-stirling-pdf-stirling-pdf-chart'
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: '{{ include "name" . }}-stirling-pdf-stirling-pdf-chart'
+  pollingInterval: 30
+  cooldownPeriod: 300
+  minReplicaCount: 0
+  maxReplicaCount: 1
+  triggers:
+    - type: external-push
+      metadata:
+        scalerAddress: "keda-add-ons-http-external-scaler.kube-system.svc.cluster.local:9090"
+        interceptorRoute: '{{ include "name" . }}-stirling-pdf-stirling-pdf-chart'

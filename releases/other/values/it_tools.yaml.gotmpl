@@ -47,6 +47,7 @@ service:
 
 rawResources:
   main:
+    forceRename: "{{ .Values.release_name }}-other-it-tools"
     manifest:
       apiVersion: traefik.io/v1alpha1
       kind: IngressRoute
@@ -64,8 +65,9 @@ rawResources:
           - match: Host(`other-it-tools.{{ .Values.gateway_hostname }}`)
             kind: Rule
             services:
-              - name: "{{ .Values.release_name }}-other-it-tools"
-                port: http
+              - name: keda-add-ons-http-interceptor-proxy
+                namespace: kube-system
+                port: 8080
             middlewares:
               - name: oauth2-proxy-auth
                 namespace: security
@@ -75,3 +77,43 @@ rawResources:
               - name: oauth2-proxy
                 namespace: security
                 port: http
+  keda-route:
+    forceRename: "{{ .Values.release_name }}-other-it-tools"
+    manifest:
+      apiVersion: http.keda.sh/v1beta1
+      kind: InterceptorRoute
+      metadata:
+        annotations:
+          argocd.argoproj.io/sync-wave: "-1"
+      spec:
+        target:
+          service: "{{ .Values.release_name }}-other-it-tools"
+          portName: http
+        rules:
+          - hosts:
+              - "other-it-tools.{{ .Values.gateway_hostname }}"
+        scalingMetric:
+          concurrency:
+            targetValue: 100
+  keda-scaledobject:
+    forceRename: "{{ .Values.release_name }}-other-it-tools"
+    manifest:
+      apiVersion: keda.sh/v1alpha1
+      kind: ScaledObject
+      metadata:
+        annotations:
+          argocd.argoproj.io/sync-wave: "0"
+      spec:
+        scaleTargetRef:
+          apiVersion: apps/v1
+          kind: Deployment
+          name: "{{ .Values.release_name }}-other-it-tools"
+        pollingInterval: 30
+        cooldownPeriod: 300
+        minReplicaCount: 0
+        maxReplicaCount: 1
+        triggers:
+          - type: external-push
+            metadata:
+              scalerAddress: "keda-add-ons-http-external-scaler.kube-system.svc.cluster.local:9090"
+              interceptorRoute: "{{ .Values.release_name }}-other-it-tools"

@@ -41,8 +41,9 @@ spec:
     - match: Host(`other-stirling-pdf.{{ .Values.gateway_hostname }}`)
       kind: Rule
       services:
-        - name: '{{ include "name" . }}-stirling-pdf-stirling-pdf-chart'
-          port: http
+        - name: keda-add-ons-http-interceptor-proxy
+          namespace: kube-system
+          port: 8080
       middlewares:
         - name: oauth2-proxy-auth
           namespace: security

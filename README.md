@@ -51,8 +51,8 @@ Helmfile project for deploying core services of [**DataHub.local**](https://data
               - CreateNamespace=true
               - ServerSideApply=true
           ignoreDifferences:
-          # KEDA owns the worker replica counts; without this ArgoCD shows drift
-          # and resets the Deployment/StatefulSet to the value in values.
+          # KEDA owns the replica counts; without this ArgoCD shows drift and
+          # resets the Deployment/StatefulSet to the value in values.
           - group: "apps"
             kind: "Deployment"
             name: "datahub-local-core-automation-n8n-worker"
@@ -61,6 +61,36 @@ Helmfile project for deploying core services of [**DataHub.local**](https://data
           - group: "apps"
             kind: "StatefulSet"
             name: "datahub-local-core-data-airflow-worker"
+            jsonPointers:
+            - "/spec/replicas"
+          - group: "apps"
+            kind: "Deployment"
+            name: "datahub-local-core-data-open-webui"
+            jsonPointers:
+            - "/spec/replicas"
+          - group: "apps"
+            kind: "Deployment"
+            name: "datahub-local-core-other-convertx"
+            jsonPointers:
+            - "/spec/replicas"
+          - group: "apps"
+            kind: "Deployment"
+            name: "datahub-local-core-other-it-tools"
+            jsonPointers:
+            - "/spec/replicas"
+          - group: "apps"
+            kind: "Deployment"
+            name: "datahub-local-core-other-mazanoke"
+            jsonPointers:
+            - "/spec/replicas"
+          - group: "apps"
+            kind: "Deployment"
+            name: "datahub-local-core-other-omni-tools"
+            jsonPointers:
+            - "/spec/replicas"
+          - group: "apps"
+            kind: "Deployment"
+            name: "datahub-local-core-other-stirling-pdf-stirling-pdf-chart"
             jsonPointers:
             - "/spec/replicas"
           - group: "apps"

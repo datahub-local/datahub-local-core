@@ -8,10 +8,43 @@ ollama:
 ollamaUrls:
   - http://datahub-local-core-data-ollama:11434
 
+# The embedding and whisper model cache (~1.1GiB) lives under /app/backend/data.
+# Keep it on a PVC so scale-from-zero does not re-download it on every start.
 persistence:
-  enabled: false
+  enabled: true
   storageClass: longhorn-no-replica
-  size: 1Gi
+  size: 2Gi
+
+# RWO PVC: stop the old pod before the new one attaches the volume.
+workload:
+  kind: Deployment
+
+strategy:
+  type: Recreate
+
+startupProbe:
+  httpGet:
+    path: /health
+    port: http
+  periodSeconds: 5
+  timeoutSeconds: 5
+  failureThreshold: 72
+
+readinessProbe:
+  httpGet:
+    path: /health/db
+    port: http
+  periodSeconds: 10
+  timeoutSeconds: 5
+  failureThreshold: 3
+
+livenessProbe:
+  httpGet:
+    path: /health
+    port: http
+  periodSeconds: 10
+  timeoutSeconds: 5
+  failureThreshold: 3
 
 extraEnvVars:
   - name: ENABLE_SIGNUP
@@ -59,5 +92,42 @@ extraResources:
         - match: Host(`data-openwebui.{{ .StateValues.gateway_hostname }}`)
           kind: Rule
           services:
-            - name: "{{ .Values.release_name }}-data-open-webui"
-              port: http
+            - name: keda-add-ons-http-interceptor-proxy
+              namespace: kube-system
+              port: 8080
+  - apiVersion: http.keda.sh/v1beta1
+    kind: InterceptorRoute
+    metadata:
+      name: "{{ .Values.release_name }}-data-open-webui"
+      annotations:
+        argocd.argoproj.io/sync-wave: "-1"
+    spec:
+      target:
+        service: "{{ .Values.release_name }}-data-open-webui"
+        portName: http
+      rules:
+        - hosts:
+            - "data-openwebui.{{ .StateValues.gateway_hostname }}"
+      scalingMetric:
+        concurrency:
+          targetValue: 100
+  - apiVersion: keda.sh/v1alpha1
+    kind: ScaledObject
+    metadata:
+      name: "{{ .Values.release_name }}-data-open-webui"
+      annotations:
+        argocd.argoproj.io/sync-wave: "0"
+    spec:
+      scaleTargetRef:
+        apiVersion: apps/v1
+        kind: Deployment
+        name: "{{ .Values.release_name }}-data-open-webui"
+      pollingInterval: 30
+      cooldownPeriod: 300
+      minReplicaCount: 0
+      maxReplicaCount: 1
+      triggers:
+        - type: external-push
+          metadata:
+            scalerAddress: "keda-add-ons-http-external-scaler.kube-system.svc.cluster.local:9090"
+            interceptorRoute: "{{ .Values.release_name }}-data-open-webui"
