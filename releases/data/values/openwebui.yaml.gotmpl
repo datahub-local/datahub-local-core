@@ -123,7 +123,7 @@ extraResources:
         kind: Deployment
         name: "{{ .Values.release_name }}-data-open-webui"
       pollingInterval: 30
-      cooldownPeriod: 300
+      cooldownPeriod: {{ .Values.keda_http_cooldown_period }}
       minReplicaCount: 0
       maxReplicaCount: 1
       triggers:

@@ -17,16 +17,18 @@ spec:
     - match: Host(`monitoring-headlamp.{{ .Values.gateway_hostname }}`)
       kind: Rule
       services:
-        - name: '{{ include "name" . }}-headlamp'
-          port: http
+        - name: keda-add-ons-http-interceptor-proxy
+          namespace: kube-system
+          port: 8080
       middlewares:
         - name: oauth2-proxy-auth
           namespace: security
     - match: Host(`monitoring-headlamp.{{ .Values.gateway_hostname }}`) && PathRegexp(`^/(static-plugins|manifest.json|clusters/).*`)
       kind: Rule
       services:
-        - name: '{{ include "name" . }}-headlamp'
-          port: http
+        - name: keda-add-ons-http-interceptor-proxy
+          namespace: kube-system
+          port: 8080
     - match: Host(`monitoring-headlamp.{{ .Values.gateway_hostname }}`) && PathPrefix(`/oauth2/`)
       kind: Rule
       services:

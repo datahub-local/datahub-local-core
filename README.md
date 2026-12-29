@@ -94,6 +94,66 @@ Helmfile project for deploying core services of [**DataHub.local**](https://data
             jsonPointers:
             - "/spec/replicas"
           - group: "apps"
+            kind: "Deployment"
+            name: "datahub-local-core-automation-kopia-nginx"
+            jsonPointers:
+            - "/spec/replicas"
+          - group: "apps"
+            kind: "Deployment"
+            name: "datahub-local-core-automation-kopia-server-automation"
+            jsonPointers:
+            - "/spec/replicas"
+          - group: "apps"
+            kind: "Deployment"
+            name: "datahub-local-core-automation-kopia-server-data"
+            jsonPointers:
+            - "/spec/replicas"
+          - group: "apps"
+            kind: "Deployment"
+            name: "datahub-local-core-automation-kopia-server-media"
+            jsonPointers:
+            - "/spec/replicas"
+          - group: "apps"
+            kind: "Deployment"
+            name: "datahub-local-core-automation-kopia-server-monitoring"
+            jsonPointers:
+            - "/spec/replicas"
+          - group: "apps"
+            kind: "Deployment"
+            name: "datahub-local-core-automation-kopia-server-security"
+            jsonPointers:
+            - "/spec/replicas"
+          - group: "apps"
+            kind: "Deployment"
+            name: "datahub-local-core-automation-vui-ui-deploy"
+            jsonPointers:
+            - "/spec/replicas"
+          - group: "apps"
+            kind: "Deployment"
+            name: "datahub-local-core-data-garage-admin-proxy"
+            jsonPointers:
+            - "/spec/replicas"
+          - group: "apps"
+            kind: "Deployment"
+            name: "datahub-local-core-data-redpanda-console"
+            jsonPointers:
+            - "/spec/replicas"
+          - group: "apps"
+            kind: "Deployment"
+            name: "datahub-local-core-data-superset"
+            jsonPointers:
+            - "/spec/replicas"
+          - group: "apps"
+            kind: "Deployment"
+            name: "datahub-local-core-media-musicgrabber"
+            jsonPointers:
+            - "/spec/replicas"
+          - group: "apps"
+            kind: "Deployment"
+            name: "datahub-local-core-monitoring-headlamp"
+            jsonPointers:
+            - "/spec/replicas"
+          - group: "apps"
             kind: "StatefulSet"
             jqPathExpressions:
             - ".spec.volumeClaimTemplates"

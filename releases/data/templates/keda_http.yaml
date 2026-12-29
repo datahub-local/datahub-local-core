@@ -1,0 +1,114 @@
+---
+apiVersion: http.keda.sh/v1beta1
+kind: InterceptorRoute
+metadata:
+  name: '{{ include "name" . }}-redpanda-console'
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  target:
+    service: '{{ include "name" . }}-redpanda-console'
+    portName: http
+  rules:
+    - hosts:
+        - 'data-redpanda-console.{{ .Values.gateway_hostname }}'
+  scalingMetric:
+    concurrency:
+      targetValue: 100
+---
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: '{{ include "name" . }}-redpanda-console'
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: '{{ include "name" . }}-redpanda-console'
+  pollingInterval: 30
+  cooldownPeriod: {{ .Values.keda_http_cooldown_period }}
+  minReplicaCount: 0
+  maxReplicaCount: 1
+  triggers:
+    - type: external-push
+      metadata:
+        scalerAddress: "keda-add-ons-http-external-scaler.kube-system.svc.cluster.local:9090"
+        interceptorRoute: '{{ include "name" . }}-redpanda-console'
+---
+apiVersion: http.keda.sh/v1beta1
+kind: InterceptorRoute
+metadata:
+  name: '{{ include "name" . }}-garage-admin-proxy'
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  target:
+    service: '{{ include "name" . }}-garage-admin-proxy'
+    portName: http
+  rules:
+    - hosts:
+        - 'data-s3-webui.{{ .Values.gateway_hostname }}'
+  scalingMetric:
+    concurrency:
+      targetValue: 100
+---
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: '{{ include "name" . }}-garage-admin-proxy'
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: '{{ include "name" . }}-garage-admin-proxy'
+  pollingInterval: 30
+  cooldownPeriod: {{ .Values.keda_http_cooldown_period }}
+  minReplicaCount: 0
+  maxReplicaCount: 1
+  triggers:
+    - type: external-push
+      metadata:
+        scalerAddress: "keda-add-ons-http-external-scaler.kube-system.svc.cluster.local:9090"
+        interceptorRoute: '{{ include "name" . }}-garage-admin-proxy'
+---
+apiVersion: http.keda.sh/v1beta1
+kind: InterceptorRoute
+metadata:
+  name: '{{ include "name" . }}-superset'
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  target:
+    service: '{{ include "name" . }}-superset'
+    portName: http
+  rules:
+    - hosts:
+        - 'data-superset.{{ .Values.gateway_hostname }}'
+  scalingMetric:
+    concurrency:
+      targetValue: 100
+---
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: '{{ include "name" . }}-superset'
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: '{{ include "name" . }}-superset'
+  pollingInterval: 30
+  cooldownPeriod: {{ .Values.keda_http_cooldown_period }}
+  minReplicaCount: 0
+  maxReplicaCount: 1
+  triggers:
+    - type: external-push
+      metadata:
+        scalerAddress: "keda-add-ons-http-external-scaler.kube-system.svc.cluster.local:9090"
+        interceptorRoute: '{{ include "name" . }}-superset'

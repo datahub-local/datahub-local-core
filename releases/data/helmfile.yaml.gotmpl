@@ -113,6 +113,7 @@ releases:
     version: '{{ (.StateValues.helm_chart_version | get "redpanda").version }}'
     values:
       - values/redpanda.yaml.gotmpl
+    strategicMergePatches: {{ toYaml .Values.kustomize.redpanda | nindent 6 }}
   - name: "{{ .Values.release_name }}-data-garage"
     namespace: data
     chart: '{{ (.StateValues.helm_chart_version | get "garage").ref }}'

@@ -20,6 +20,24 @@ serviceAccount:
   create: true
 
 supersetNode:
+  startupProbe:
+    httpGet:
+      path: /health
+      port: http
+    initialDelaySeconds: 0
+    timeoutSeconds: 2
+    failureThreshold: 150
+    periodSeconds: 2
+    successThreshold: 1
+  readinessProbe:
+    httpGet:
+      path: /health
+      port: http
+    initialDelaySeconds: 0
+    timeoutSeconds: 2
+    failureThreshold: 3
+    periodSeconds: 2
+    successThreshold: 1
   extraContainers:
     # Dashboard sidecar: imports Superset dashboard export bundles (.zip) from
     # ConfigMaps labeled "superset_dashboard=1" through the REST API and keeps

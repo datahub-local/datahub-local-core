@@ -137,6 +137,22 @@ kustomize:
           path: /spec/ports/0/targetPort
           value: ollama-proxy
 
+  redpanda:
+    - apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: "{{ $release_name }}-data-redpanda-console"
+        namespace: "{{ $namespace }}"
+      spec:
+        template:
+          spec:
+            containers:
+              - name: console
+                readinessProbe:
+                  initialDelaySeconds: 0
+                  periodSeconds: 2
+                  timeoutSeconds: 2
+
   # The chart's ServiceMonitor scrapes /metrics/ with no credentials, which the
   # proxy rejects with a 401. LiteLLM accepts the master key as a bearer token.
   litellm:

@@ -109,7 +109,7 @@ rawResources:
           kind: Deployment
           name: "{{ .Values.release_name }}-other-omni-tools"
         pollingInterval: 30
-        cooldownPeriod: 300
+        cooldownPeriod: {{ .Values.keda_http_cooldown_period }}
         minReplicaCount: 0
         maxReplicaCount: 1
         triggers:

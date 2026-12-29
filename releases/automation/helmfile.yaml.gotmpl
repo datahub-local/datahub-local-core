@@ -30,6 +30,7 @@ releases:
     version: '{{ (.StateValues.helm_chart_version | get "vui").version }}'
     values:
       - values/vui.yaml.gotmpl
+    strategicMergePatches: {{ toYaml .Values.kustomize.vui | nindent 6 }}
   - name: "{{ .Values.release_name }}-automation-n8n"
     namespace: automation
     chart: "oci://8gears.container-registry.com/library/n8n"

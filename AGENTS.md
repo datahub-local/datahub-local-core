@@ -86,6 +86,27 @@ main branch. Say in a comment which hooks you tried, so the next reader does not
 repeat the survey, and fall back to `releases/<namespace>/templates/` only when
 none of them reach the field.
 
+## Scale idle HTTP services to zero by default
+
+A new HTTP service that is not heavily used should be onboarded to KEDA HTTP
+scale-to-zero unless it has a reason not to be. Use an `InterceptorRoute`
+(sync-wave `-1`) and a `ScaledObject` (sync-wave `0`) with `external-push`,
+`minReplicaCount: 0`, `maxReplicaCount: 1`, `pollingInterval: 30` and
+`cooldownPeriod` from `keda_http_cooldown_period` in
+`values/global.yaml.gotmpl`, and swap the Traefik route's backend to
+`keda-add-ons-http-interceptor-proxy` in `kube-system:8080` while keeping the
+public Host, `oauth2-proxy` middleware and `/oauth2/` route intact. The default
+30 minute cooldown keeps a service warm for a typical return visit while still
+scaling to zero.
+
+Do not apply it blindly to a workload with background workers, webhooks, or
+internal callers that bypass Traefik, or to stateful/data-plane services; routing
+an internal caller through the interceptor is a prerequisite. Add a readiness
+probe when the workload has none, let its NetworkPolicy admit the interceptor
+when ingress is restricted, and add the Deployment to the ApplicationSet
+`ignoreDifferences` list for `/spec/replicas` (and the README). Verify a cold
+start and OIDC through Traefik.
+
 ## Prometheus rules are not validated by a render
 
 `prometheus_rules` in `releases/monitoring/values/default.yaml.gotmpl` is a list

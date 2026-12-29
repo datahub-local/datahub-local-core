@@ -15,6 +15,9 @@ github_trusted_users:
 gateway_hostname: "{{ $gateway_hostname }}"
 ingress_port: 443
 
+# Seconds an idle KEDA HTTP ScaledObject stays at one replica before scaling to zero.
+keda_http_cooldown_period: 1800
+
 security_enabled: true
 
 postgres_extra_databases:

@@ -116,11 +116,14 @@ controllers:
             enabled: true
           readiness:
             enabled: true
+            spec:
+              periodSeconds: 2
+              timeoutSeconds: 2
           startup:
             enabled: true
             spec:
               failureThreshold: 30
-              periodSeconds: 5
+              periodSeconds: 2
 
   #{{- range $index, $ns := .Values.kopia_backup_namespaces }}
   server-{{ $ns }}:
@@ -164,7 +167,14 @@ controllers:
           - bash
           - "-c"
           - |
-            sleep 10 && kopia server start \
+            kopia repository connect s3 \
+              --log-level=debug \
+              --endpoint=$AWS_ENDPOINTS \
+              --bucket=$AWS_S3_BUCKET --prefix=kopia/{{ $ns }}/ \
+              --access-key=$AWS_ACCESS_KEY_ID \
+              --secret-access-key=$AWS_SECRET_ACCESS_KEY \
+              --password=$REPOSITORY_PASSWORD || true
+            exec kopia server start \
               --log-level=debug \
               --address="http://0.0.0.0:51515" \
               --insecure \
@@ -188,26 +198,14 @@ controllers:
               timeoutSeconds: 10
           readiness:
             enabled: true
+            spec:
+              periodSeconds: 2
+              timeoutSeconds: 2
           startup:
             enabled: true
             spec:
-              failureThreshold: 30
-              periodSeconds: 5
-        lifecycle:
-          postStart:
-            exec:
-              command:
-                - /usr/bin/env
-                - bash
-                - "-c"
-                - |
-                  kopia repository connect s3 \
-                    --log-level=debug \
-                    --endpoint=$AWS_ENDPOINTS \
-                    --bucket=$AWS_S3_BUCKET --prefix=kopia/{{ $ns }}/ \
-                    --access-key=$AWS_ACCESS_KEY_ID \
-                    --secret-access-key=$AWS_SECRET_ACCESS_KEY \
-                    --password=$REPOSITORY_PASSWORD || true
+              failureThreshold: 75
+              periodSeconds: 2
     #{{- end }}
 
 persistence:
@@ -260,8 +258,9 @@ rawResources:
           - match: Host(`automation-kopia.{{ .Values.gateway_hostname }}`)
             kind: Rule
             services:
-              - name: "{{ .Values.release_name }}-automation-kopia-nginx"
-                port: http
+              - name: keda-add-ons-http-interceptor-proxy
+                namespace: kube-system
+                port: 8080
             middlewares:
               - name: oauth2-proxy-auth
                 namespace: security
@@ -271,6 +270,48 @@ rawResources:
               - name: oauth2-proxy
                 namespace: security
                 port: http
+  keda-route-nginx:
+    forceRename: "{{ .Values.release_name }}-automation-kopia-nginx"
+    manifest:
+      apiVersion: http.keda.sh/v1beta1
+      kind: InterceptorRoute
+      metadata:
+        name: "{{ .Values.release_name }}-automation-kopia-nginx"
+        annotations:
+          argocd.argoproj.io/sync-wave: "-1"
+      spec:
+        target:
+          service: "{{ .Values.release_name }}-automation-kopia-nginx"
+          portName: http
+        rules:
+          - hosts:
+              - "automation-kopia.{{ .Values.gateway_hostname }}"
+        scalingMetric:
+          concurrency:
+            targetValue: 100
+  keda-scaledobject-nginx:
+    forceRename: "{{ .Values.release_name }}-automation-kopia-nginx"
+    manifest:
+      apiVersion: keda.sh/v1alpha1
+      kind: ScaledObject
+      metadata:
+        name: "{{ .Values.release_name }}-automation-kopia-nginx"
+        annotations:
+          argocd.argoproj.io/sync-wave: "0"
+      spec:
+        scaleTargetRef:
+          apiVersion: apps/v1
+          kind: Deployment
+          name: "{{ .Values.release_name }}-automation-kopia-nginx"
+        pollingInterval: 30
+        cooldownPeriod: {{ .Values.keda_http_cooldown_period }}
+        minReplicaCount: 0
+        maxReplicaCount: 1
+        triggers:
+          - type: external-push
+            metadata:
+              scalerAddress: "keda-add-ons-http-external-scaler.kube-system.svc.cluster.local:9090"
+              interceptorRoute: "{{ .Values.release_name }}-automation-kopia-nginx"
   #{{- range $index, $ns := .Values.kopia_backup_namespaces }}
   server-{{ $ns }}:
     manifest:
@@ -283,8 +324,9 @@ rawResources:
           - match: Host(`automation-kopia-server-{{ $ns }}.{{ $.Values.gateway_hostname }}`)
             kind: Rule
             services:
-              - name: "{{ $.Values.release_name }}-automation-kopia-server-{{ $ns }}"
-                port: http
+              - name: keda-add-ons-http-interceptor-proxy
+                namespace: kube-system
+                port: 8080
             middlewares:
               - name: oauth2-proxy-auth
                 namespace: security
@@ -294,4 +336,46 @@ rawResources:
               - name: oauth2-proxy
                 namespace: security
                 port: http
+  keda-route-server-{{ $ns }}:
+    forceRename: "{{ $.Values.release_name }}-automation-kopia-server-{{ $ns }}"
+    manifest:
+      apiVersion: http.keda.sh/v1beta1
+      kind: InterceptorRoute
+      metadata:
+        name: "{{ $.Values.release_name }}-automation-kopia-server-{{ $ns }}"
+        annotations:
+          argocd.argoproj.io/sync-wave: "-1"
+      spec:
+        target:
+          service: "{{ $.Values.release_name }}-automation-kopia-server-{{ $ns }}"
+          portName: http
+        rules:
+          - hosts:
+              - "automation-kopia-server-{{ $ns }}.{{ $.Values.gateway_hostname }}"
+        scalingMetric:
+          concurrency:
+            targetValue: 100
+  keda-scaledobject-server-{{ $ns }}:
+    forceRename: "{{ $.Values.release_name }}-automation-kopia-server-{{ $ns }}"
+    manifest:
+      apiVersion: keda.sh/v1alpha1
+      kind: ScaledObject
+      metadata:
+        name: "{{ $.Values.release_name }}-automation-kopia-server-{{ $ns }}"
+        annotations:
+          argocd.argoproj.io/sync-wave: "0"
+      spec:
+        scaleTargetRef:
+          apiVersion: apps/v1
+          kind: Deployment
+          name: "{{ $.Values.release_name }}-automation-kopia-server-{{ $ns }}"
+        pollingInterval: 30
+        cooldownPeriod: {{ $.Values.keda_http_cooldown_period }}
+        minReplicaCount: 0
+        maxReplicaCount: 1
+        triggers:
+          - type: external-push
+            metadata:
+              scalerAddress: "keda-add-ons-http-external-scaler.kube-system.svc.cluster.local:9090"
+              interceptorRoute: "{{ $.Values.release_name }}-automation-kopia-server-{{ $ns }}"
   #{{- end }}

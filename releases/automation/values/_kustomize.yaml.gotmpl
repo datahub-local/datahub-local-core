@@ -3,6 +3,25 @@
 #{{- $release_name := (readFile "../../../values/global.yaml.gotmpl" | fromYaml).release_name }}
 
 kustomize:
+  vui:
+    - apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: '{{ $release_name }}-automation-vui-ui-deploy'
+      spec:
+        template:
+          spec:
+            containers:
+              - name: webserver
+                readinessProbe:
+                  httpGet:
+                    path: /
+                    port: 3000
+                  initialDelaySeconds: 0
+                  periodSeconds: 2
+                  timeoutSeconds: 2
+                  failureThreshold: 3
+                  successThreshold: 1
   sympozium:
     # NATS keeps its JetStream store on a RWO PVC; RollingUpdate deadlocks on reattach.
     - apiVersion: apps/v1

@@ -207,6 +207,8 @@ extraResources:
               readinessProbe:
                 exec:
                   command: ["wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+                periodSeconds: 2
+                timeoutSeconds: 2
               livenessProbe:
                 exec:
                   command: ["wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
@@ -261,7 +263,8 @@ extraResources:
       ingress:
         # Traefik is hostNetwork. On the same node it arrives from the node
         # address; from another node the CNI masquerades it to that node's
-        # pod-CIDR network address.
+        # pod-CIDR network address. KEDA's interceptor calls the proxy directly
+        # after waking it.
         - from:
             - ipBlock:
                 cidr: 192.168.31.0/24
@@ -271,6 +274,13 @@ extraResources:
                 cidr: 10.42.5.0/32
             - ipBlock:
                 cidr: 10.42.7.0/32
+            - namespaceSelector:
+                matchLabels:
+                  kubernetes.io/metadata.name: kube-system
+              podSelector:
+                matchLabels:
+                  app.kubernetes.io/component: interceptor
+                  app.kubernetes.io/name: http-add-on
           ports:
             - protocol: TCP
               port: 8080
@@ -295,8 +305,9 @@ extraResources:
           kind: Rule
           priority: 1000
           services:
-            - name: "{{ $.Values.release_name }}-data-garage-admin-proxy"
-              port: http
+            - name: keda-add-ons-http-interceptor-proxy
+              namespace: kube-system
+              port: 8080
           middlewares:
             - name: oauth2-proxy-auth
               namespace: security

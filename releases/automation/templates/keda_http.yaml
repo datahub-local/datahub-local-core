@@ -1,0 +1,38 @@
+---
+apiVersion: http.keda.sh/v1beta1
+kind: InterceptorRoute
+metadata:
+  name: '{{ include "name" . }}-vui-ui'
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  target:
+    service: '{{ include "name" . }}-vui-ui-clusterip-svc'
+    portName: vui-ui
+  rules:
+    - hosts:
+        - 'automation-vui.{{ .Values.gateway_hostname }}'
+  scalingMetric:
+    concurrency:
+      targetValue: 100
+---
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: '{{ include "name" . }}-vui-ui'
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: '{{ include "name" . }}-vui-ui-deploy'
+  pollingInterval: 30
+  cooldownPeriod: {{ .Values.keda_http_cooldown_period }}
+  minReplicaCount: 0
+  maxReplicaCount: 1
+  triggers:
+    - type: external-push
+      metadata:
+        scalerAddress: "keda-add-ons-http-external-scaler.kube-system.svc.cluster.local:9090"
+        interceptorRoute: '{{ include "name" . }}-vui-ui'
