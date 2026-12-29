@@ -4,13 +4,35 @@ imagePullSecrets: []
 server:
   workers: 1
 
+  # KEDA scales workers on Trino's ClusterSizeMonitor RequiredWorkers signal
+  # (from the OpenMetrics endpoint scraped by kube-prometheus). The chart omits
+  # .spec.replicas when KEDA is enabled, so ArgoCD and the autoscaler agree.
   autoscaling:
+    enabled: false
+
+  keda:
     enabled: true
-    maxReplicas: 3
-    targetCPUUtilizationPercentage: 75
-    # Worker JVM RSS stays near maxHeapSize regardless of load, so memory
-    # utilization is not a usable scaling signal.
-    targetMemoryUtilizationPercentage: ""
+    pollingInterval: 30
+    cooldownPeriod: 300
+    minReplicaCount: 1
+    maxReplicaCount: 3
+    fallback:
+      failureThreshold: 3
+      replicas: 1
+    advanced:
+      horizontalPodAutoscalerConfig:
+        behavior:
+          scaleDown:
+            stabilizationWindowSeconds: 300
+    triggers:
+      - type: prometheus
+        metricType: Value
+        metadata:
+          serverAddress: "http://{{ .Values.release_name }}-kube-pr-prometheus.monitoring.svc.cluster.local:9090"
+          threshold: "1"
+          metricName: required_workers
+          query: >-
+            max(trino_execution_name_ClusterSizeMonitor_RequiredWorkers{service="{{ .Values.release_name }}-data-trino-trino"})
 
   log:
     trino:
@@ -21,6 +43,12 @@ server:
     web-ui.authentication.type=FIXED
     web-ui.user=admin
     http-server.process-forwarded=IGNORE
+
+serviceMonitor:
+  # Exposes trino_execution_name_ClusterSizeMonitor_RequiredWorkers on the
+  # coordinator via the chart's OpenMetrics endpoint. The admin identity is
+  # already allowed system_information read in the access-control rules below.
+  enabled: true
 
 additionalConfigProperties:
   - "internal-communication.shared-secret={{ .StateValues.security_github_client_id }}"
@@ -46,7 +74,6 @@ worker:
   jvm:
     maxHeapSize: "3G"
 
-  # The HPA needs a CPU request to compute utilization.
   resources:
     requests:
       cpu: 500m

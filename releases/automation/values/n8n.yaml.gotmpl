@@ -245,6 +245,8 @@ main:
 worker:
   enabled: true
 
+  # KEDA owns the replica count; keep 1 here for the initial deploy and let the
+  # ScaledObject below drive it. ArgoCD ignores .spec.replicas on this Deployment.
   replicaCount: 1
   concurrency: 10
 
@@ -398,3 +400,33 @@ extraManifests:
             - name: oauth2-proxy
               namespace: security
               port: http
+  - apiVersion: keda.sh/v1alpha1
+    kind: ScaledObject
+    metadata:
+      name: "{{ .Values.release_name }}-automation-n8n-worker"
+    spec:
+      scaleTargetRef:
+        apiVersion: apps/v1
+        kind: Deployment
+        name: "{{ .Values.release_name }}-automation-n8n-worker"
+      pollingInterval: 30
+      cooldownPeriod: 300
+      minReplicaCount: 1
+      maxReplicaCount: 3
+      fallback:
+        failureThreshold: 3
+        replicas: 1
+      advanced:
+        horizontalPodAutoscalerConfig:
+          behavior:
+            scaleDown:
+              stabilizationWindowSeconds: 300
+      triggers:
+        - type: prometheus
+          metricType: Value
+          metadata:
+            serverAddress: "http://{{ .Values.release_name }}-kube-pr-prometheus.monitoring.svc.cluster.local:9090"
+            # The worker concurrency is 10, so a full queue's worth of waiting
+            # jobs adds one worker instead of flapping on a single backlog item.
+            query: sum(n8n_scaling_mode_queue_jobs_waiting)
+            threshold: "10"

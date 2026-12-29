@@ -381,3 +381,60 @@ service:
     ports:
       postgres:
         port: 5432
+
+# app-template has no ScaledObject field; rawResources carries the KEDA objects.
+# The nuq-worker polls nuq.queue_scrape in PostgreSQL (NUQ_WAIT_MODE=poll), so
+# scale it on queued rows at two jobs per worker (NUM_WORKERS_PER_QUEUE=2).
+rawResources:
+  keda-auth:
+    forceRename: '{{ .Values.release_name }}-data-firecrawl-nuq-worker'
+    manifest:
+      apiVersion: keda.sh/v1alpha1
+      kind: TriggerAuthentication
+      metadata:
+        name: '{{ .Values.release_name }}-data-firecrawl-nuq-worker'
+      spec:
+        secretTargetRef:
+          - parameter: password
+            name: firecrawl-credentials
+            key: POSTGRES_PASSWORD
+
+  keda-scaledobject:
+    forceRename: '{{ .Values.release_name }}-data-firecrawl-nuq-worker'
+    manifest:
+      apiVersion: keda.sh/v1alpha1
+      kind: ScaledObject
+      metadata:
+        name: '{{ .Values.release_name }}-data-firecrawl-nuq-worker'
+      spec:
+        scaleTargetRef:
+          apiVersion: apps/v1
+          kind: Deployment
+          name: '{{ .Values.release_name }}-data-firecrawl-nuq-worker'
+        pollingInterval: 30
+        cooldownPeriod: 300
+        minReplicaCount: 1
+        maxReplicaCount: 3
+        fallback:
+          failureThreshold: 3
+          replicas: 1
+        advanced:
+          horizontalPodAutoscalerConfig:
+            behavior:
+              scaleDown:
+                stabilizationWindowSeconds: 300
+        triggers:
+          - type: postgresql
+            authenticationRef:
+              name: '{{ .Values.release_name }}-data-firecrawl-nuq-worker'
+            metadata:
+              host: '{{ .Values.release_name }}-data-firecrawl-nuq-postgres.data.svc.cluster.local'
+              port: "5432"
+              userName: "firecrawl"
+              dbName: "postgres"
+              sslmode: disable
+              query: >-
+                SELECT count(*)
+                FROM nuq.queue_scrape
+                WHERE status = 'queued'
+              targetQueryValue: "2"

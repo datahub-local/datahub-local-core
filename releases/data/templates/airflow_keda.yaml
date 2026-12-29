@@ -1,0 +1,55 @@
+# Airflow's chart has a KEDA hook (workers.celery.keda), but it passes
+# AIRFLOW_CONN_AIRFLOW_DB to the PostgreSQL scaler and the external secret's
+# connection URI is postgresql+psycopg2://, which KEDA's pgx driver rejects.
+# Keep the chart's KEDA off and use the individual credentials instead: they
+# live in postgresql-admin-credentials alongside the secret this release already
+# consumes.
+apiVersion: keda.sh/v1alpha1
+kind: TriggerAuthentication
+metadata:
+  name: '{{ .Values.release_name }}-data-airflow-worker'
+spec:
+  secretTargetRef:
+    - parameter: password
+      name: postgresql-admin-credentials
+      key: password
+---
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: '{{ .Values.release_name }}-data-airflow-worker'
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: StatefulSet
+    name: '{{ .Values.release_name }}-data-airflow-worker'
+  pollingInterval: 30
+  cooldownPeriod: 300
+  minReplicaCount: 1
+  maxReplicaCount: 4
+  fallback:
+    failureThreshold: 3
+    replicas: 1
+  advanced:
+    horizontalPodAutoscalerConfig:
+      behavior:
+        scaleDown:
+          stabilizationWindowSeconds: 300
+  triggers:
+    - type: postgresql
+      authenticationRef:
+        name: '{{ .Values.release_name }}-data-airflow-worker'
+      metadata:
+        host: '{{ .Values.release_name }}-data-postgresql.{{ .Release.Namespace }}.svc.cluster.local'
+        port: "5432"
+        userName: '{{ .Values.postgres_user }}'
+        dbName: '{{ .Values.postgres_extra_databases.airflow }}'
+        sslmode: prefer
+        # worker_concurrency is 1, so every running or queued task maps to one
+        # worker; targetQueryValue 1 makes the query return the desired replicas.
+        query: >-
+          SELECT ceil(COUNT(*)::decimal / 1)
+          FROM task_instance
+          WHERE (state='running' OR state='queued')
+          AND queue IN ('default')
+        targetQueryValue: "1"

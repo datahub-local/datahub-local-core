@@ -51,6 +51,18 @@ Helmfile project for deploying core services of [**DataHub.local**](https://data
               - CreateNamespace=true
               - ServerSideApply=true
           ignoreDifferences:
+          # KEDA owns the worker replica counts; without this ArgoCD shows drift
+          # and resets the Deployment/StatefulSet to the value in values.
+          - group: "apps"
+            kind: "Deployment"
+            name: "datahub-local-core-automation-n8n-worker"
+            jsonPointers:
+            - "/spec/replicas"
+          - group: "apps"
+            kind: "StatefulSet"
+            name: "datahub-local-core-data-airflow-worker"
+            jsonPointers:
+            - "/spec/replicas"
           - group: "apps"
             kind: "StatefulSet"
             jqPathExpressions:
