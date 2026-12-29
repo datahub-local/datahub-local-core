@@ -57,6 +57,13 @@ cluster:
         - CNPGClusterHAWarning
         - CNPGClusterZoneSpreadWarning
 
+  # A pg_stat_statements.* parameter makes CNPG manage the preloaded library and
+  # CREATE EXTENSION in every connectable database, including postgres.
+  postgresql:
+    parameters:
+      pg_stat_statements.max: "10000"
+      pg_stat_statements.track: "all"
+
   # Read-only role for Trino; pg_read_all_data grants SELECT cluster-wide.
   roles:
     - name: viewer
@@ -91,14 +98,7 @@ databases:
   - name: "{{ $value }}"
     ensure: "present"
     owner: "app"
-    extensions:
-      - name: pg_stat_statements
   # {{- end }}
-  - name: postgres
-    ensure: "present"
-    owner: "postgres"
-    extensions:
-      - name: pg_stat_statements
 
 backups:
   enabled: true
