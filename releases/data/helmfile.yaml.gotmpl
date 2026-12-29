@@ -34,6 +34,7 @@ releases:
       - "{{ .Values.release_name }}-data-cloudnative-pg"
     values:
       - values/cloudnative-pg-cluster-18.yaml.gotmpl
+    strategicMergePatches: {{ toYaml .Values.kustomize.cloudnative_pg_cluster_18 | nindent 6 }}
   - name: "{{ .Values.release_name }}-data-valkey"
     namespace: data
     chart: '{{ (.StateValues.helm_chart_version | get "valkey").ref }}'
