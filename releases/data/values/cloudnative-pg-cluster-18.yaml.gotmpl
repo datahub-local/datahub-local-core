@@ -46,6 +46,8 @@ cluster:
 
   monitoring:
     enabled: true
+    instrumentation:
+      pgStatStatements: true
     # CNPGClusterHACritical stays on: it means the cluster has no standby left.
     # CNPGClusterHAWarning stays off because it wants two standbys, so two
     # instances would trip it permanently. Nodes have no zone labels, so the
@@ -89,7 +91,14 @@ databases:
   - name: "{{ $value }}"
     ensure: "present"
     owner: "app"
+    extensions:
+      - name: pg_stat_statements
   # {{- end }}
+  - name: postgres
+    ensure: "present"
+    owner: "postgres"
+    extensions:
+      - name: pg_stat_statements
 
 backups:
   enabled: true

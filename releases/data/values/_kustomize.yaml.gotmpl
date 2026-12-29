@@ -152,3 +152,20 @@ kustomize:
             bearerTokenSecret:
               name: litellm-provider-credentials
               key: LITELLM_MASTER_KEY
+
+  # Chart 0.9.0 renders the pg_stat_statements ConfigMap but does not reference it
+  # from monitoring.customQueriesConfigMap. Keep the operator's default entry and
+  # add the generated ConfigMap.
+  cloudnative_pg_cluster_18:
+    - apiVersion: postgresql.cnpg.io/v1
+      kind: Cluster
+      metadata:
+        name: "{{ $release_name }}-data-cloudnative-pg-cluster-18"
+        namespace: "{{ $namespace }}"
+      spec:
+        monitoring:
+          customQueriesConfigMap:
+            - name: cnpg-default-monitoring
+              key: queries
+            - name: "{{ $release_name }}-data-cloudnative-pg-cluster-18-monitoring-pg-stat-statements"
+              key: custom-queries
