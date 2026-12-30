@@ -5,9 +5,13 @@ metadata:
   generateName: {{ include "grafana.jobSetupGrafana" . }}
   annotations:
     argocd.argoproj.io/hook: PostSync
-    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation,HookSucceeded
 spec:
   backoffLimit: 5
+  # generateName gives every sync a new Job name, so BeforeHookCreation has
+  # nothing to match. Delete the completed Job after success, with TTL as the
+  # safety net for failures.
+  ttlSecondsAfterFinished: 3600
   template:
     spec:
       containers:
