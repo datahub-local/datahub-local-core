@@ -105,22 +105,7 @@ Helmfile project for deploying core services of [**DataHub.local**](https://data
             - "/spec/replicas"
           - group: "apps"
             kind: "Deployment"
-            name: "datahub-local-core-automation-kopia-server-data"
-            jsonPointers:
-            - "/spec/replicas"
-          - group: "apps"
-            kind: "Deployment"
-            name: "datahub-local-core-automation-kopia-server-media"
-            jsonPointers:
-            - "/spec/replicas"
-          - group: "apps"
-            kind: "Deployment"
-            name: "datahub-local-core-automation-kopia-server-monitoring"
-            jsonPointers:
-            - "/spec/replicas"
-          - group: "apps"
-            kind: "Deployment"
-            name: "datahub-local-core-automation-kopia-server-security"
+            name: "datahub-local-core-automation-kopia-server-other"
             jsonPointers:
             - "/spec/replicas"
           - group: "apps"
