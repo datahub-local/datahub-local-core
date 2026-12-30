@@ -1,21 +1,12 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "description": "Shared Renovate ground for every datahub-local repository. A repository extends this and keeps only its own customManagers, includePaths and local policy. ignorePaths replaces the value config:recommended inherits rather than merging with it, so the inherited globs are repeated here and a repository that sets its own must list every glob it wants. The age gate is timestamp-optional because GHCR, Quay and ECR publish no release timestamp, and a timestamp-required gate holds their digest updates forever.",
+  "description": "Shared Renovate ground for every datahub-local repository. A repository extends this and keeps only its own customManagers, includePaths and local policy. ignorePaths replaces the value config:recommended inherits rather than merging with it, so the inherited globs are repeated here and a repository that sets its own must list every glob it wants. Branch creation is restricted to the weekend; Renovate prepends major- to major group branches itself, so the major and non-major rules share the same groupSlug.",
   "extends": ["config:recommended", ":semanticCommits"],
-  "schedule": ["* 8 * * 0,6"],
+  "schedule": ["* 8-12 * * 0,6"],
   "automerge": false,
   "automergeStrategy": "squash",
   "forkProcessing": "enabled",
   "prCreation": "immediate",
-  "minimumReleaseAge": "2 days",
-  "minimumReleaseAgeBehaviour": "timestamp-optional",
-  "logLevelRemap": [
-    {
-      "description": "GHCR, Quay and ECR publish no release timestamp, so the timestamp-optional age gate warns on every run; remap the expected warning so the Dependency Dashboard does not report it as a repository problem.",
-      "matchMessage": "/Some .+ did not have a releaseTimestamp, but as we're running with minimumReleaseAgeBehaviour=timestamp-optional, proceeding/",
-      "newLogLevel": "info"
-    }
-  ],
   "ignorePaths": [
     "**/node_modules/**",
     "**/bower_components/**",
@@ -33,7 +24,7 @@
       "matchDatasources": ["helm"],
       "matchUpdateTypes": ["major"],
       "groupName": "Helm chart major updates",
-      "groupSlug": "major-helm"
+      "groupSlug": "helm"
     },
     {
       "matchDatasources": ["helm"],
@@ -45,7 +36,7 @@
       "matchDatasources": ["docker"],
       "matchUpdateTypes": ["major"],
       "groupName": "Container image major updates",
-      "groupSlug": "major-docker"
+      "groupSlug": "docker"
     },
     {
       "matchDatasources": ["docker"],
@@ -57,18 +48,37 @@
       "matchDatasources": ["pypi"],
       "matchUpdateTypes": ["major"],
       "groupName": "Python dependency major updates",
-      "groupSlug": "major-python"
+      "groupSlug": "python"
     },
     {
       "matchDatasources": ["pypi"],
       "matchUpdateTypes": ["minor", "patch"],
       "groupName": "Python dependency updates",
-      "groupSlug": "python-minor-patch"
+      "groupSlug": "python"
     },
     {
-      "description": "Lock file maintenance delegates to the package manager, so there is no release timestamp to age against and the branch would stay pending forever.",
-      "matchUpdateTypes": ["lockFileMaintenance"],
-      "minimumReleaseAge": null
+      "matchDatasources": ["npm"],
+      "matchUpdateTypes": ["major"],
+      "groupName": "npm dependency major updates",
+      "groupSlug": "npm"
+    },
+    {
+      "matchDatasources": ["npm"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "npm dependency updates",
+      "groupSlug": "npm"
+    },
+    {
+      "matchDatasources": ["github-releases", "github-tags"],
+      "matchUpdateTypes": ["major"],
+      "groupName": "GitHub release major updates",
+      "groupSlug": "github-release"
+    },
+    {
+      "matchDatasources": ["github-releases", "github-tags"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "GitHub release updates",
+      "groupSlug": "github-release"
     }
   ]
 }
