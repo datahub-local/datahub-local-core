@@ -1,11 +1,11 @@
 container_image_version:
-  ghcr.io/we-promise/sure: "2026.12.9"
-  g33kphr33k/musicgrabber: 4.7.3
-  ghcr.io/browserless/chromium: v2.66.1
+  ghcr.io/we-promise/sure: "2026.12.31"
+  g33kphr33k/musicgrabber: 4.8.2
+  ghcr.io/browserless/chromium: v2.69.0
   ghcr.io/c4illin/convertx: v0.20.0
   ghcr.io/civilblur/mazanoke: v1.1.7
   ghcr.io/containers/kubernetes-mcp-server: v0.2.0@sha256:2435ffc744a763df4df29369b222ff4dac98a23ac10493ecf464b7ececd483e0
-  ghcr.io/czlonkowski/n8n-mcp: 2.108.0@sha256:e7c6e7e0003e677353f72698af25b1c90828d1350d5b46ec7de6d0db104f8d5f
+  ghcr.io/czlonkowski/n8n-mcp: 2.109.0@sha256:28c439a10c9dd51ace278379e57822bbd8c4d0836887a3f022fe0c4705767a25
   ghcr.io/datahub-local/dagster-celery-k8s-oci: 1.11.8
   # Our own multi-arch images (linux/amd64, linux/arm64), published to `main` by
   # datahub-local-ai; GHCR prunes old digests, so track the moving tag.
@@ -13,18 +13,18 @@ container_image_version:
   ghcr.io/datahub-local/mcp-opencode: main
   ghcr.io/datahub-local/node-exporter-textfiles: v202608211826
   ghcr.io/datahub-local/ollama-proxy: v202608300621
-  ghcr.io/firecrawl/firecrawl: 2.11.982@sha256:f73d28ccf549807628e885682b8389cfb0cb9cc87e5856cd1b7b577aaf12c97b
+  ghcr.io/firecrawl/firecrawl: 2.11.1003@sha256:7230a10f67b89ddd6455c2495b152c82eb77d19d9133a315379f77996a2018b6
   # The MCP server image is amd64-only; the Deployment is pinned by a
   # MutatingAdmissionPolicy. The other Firecrawl images are multi-arch.
-  ghcr.io/firecrawl/firecrawl-mcp-server: v3.46.0@sha256:759b4d3753dc21654398156171b04214a000a3203d620113d87e9453e03e076b
+  ghcr.io/firecrawl/firecrawl-mcp-server: v3.47.0@sha256:6052cebe4802817f96a7fee6483bba4636b764cc7cb4711cf5f1ec85d3a0508d
   # PG17 + pg_cron + nuq.sql at initdb. Only `latest` is published, so the
   # digest is the pin; the queue is disposable and needs no backup.
-  ghcr.io/firecrawl/nuq-postgres: latest@sha256:c2e33ff3b8d462800132cb4d9d00ea0069fb046784a85b471293931386b35fc5
+  ghcr.io/firecrawl/nuq-postgres: latest@sha256:0ffb5652a94d54149a4bb2b1947b54b46aa5ec392f6516169df970a7fd65ff88
   ghcr.io/firecrawl/playwright-service: latest@sha256:937fd57c1f093a2117d40ce0493bee4c9743ecc37f79564653b67425750903d6
-  ghcr.io/gethomepage/homepage: v2.10.0
-  ghcr.io/github/github-mcp-server: v2.4.1@sha256:7eae7f2c66ead4304e5695676cdcb17469fbf3eaa557c1fcb664adb934af7bf6
-  ghcr.io/headlamp-k8s/headlamp: v0.46.0
-  ghcr.io/miniflux/miniflux: 2.3.6
+  ghcr.io/gethomepage/homepage: v2.11.1
+  ghcr.io/github/github-mcp-server: v2.4.2@sha256:ee8e77d5aef64020a222d95900fc91064259dfd683b71db315c79a618d8eec97
+  ghcr.io/headlamp-k8s/headlamp: v0.47.0
+  ghcr.io/miniflux/miniflux: 2.3.7
   # OpenDesign 0.27.4 spawns the OpenCode v1 CLI (models --verbose, run --dir);
   # the v2 image serves the OpenCode API and is not CLI-compatible with it.
   ghcr.io/anomalyco/opencode: 1.19.6
@@ -33,9 +33,9 @@ container_image_version:
   ghcr.io/tailscale/tailscale: v1.106.6
   ghcr.io/tuannvm/mcp-trino: 4.3.1@sha256:5ae7d6f845d3b2aa24dbbde7b783d5ffdb6a58070e54873033d4773e8417cf30
   iib0011/omni-tools: 0.7.0
-  alpine/k8s: 1.37.4
-  apache/polaris-admin-tool: 1.9.1
-  crystaldba/postgres-mcp: 0.3.0@sha256:dbbd346860d29f1543e991f30f3284bf4ab5f096d049ecc3426528f20b1b6e6b
+  alpine/k8s: 1.38.0
+  apache/polaris-admin-tool: 1.10.0
+  crystaldba/postgres-mcp: 0.4.0@sha256:099faee8cb14b12ee9bc3a10a0870782ac702d69fa0ffccbaa2d7906a8ffe5a6
   curlimages/curl: 8.24.0
   kopia/kopia: 20251215.0.232403
   # Only latest is published for these two, so the digest is the pin.
@@ -44,8 +44,8 @@ container_image_version:
   # The nginx-unprivileged tag, not the digest: the adapter release publishes no
   # nginx image, and Renovate tracks the tag through the docker datasource.
   nginxinc/nginx-unprivileged: 1.31.7-alpine
-  n8nio/n8n: 3.7.4
-  nousresearch/hermes-agent: v1.0.7
+  n8nio/n8n: 3.8.6
+  nousresearch/hermes-agent: v1.1.3
   python: "3.15"
   quay.io/argoprojlabs/mcp-for-argocd: 0.9.1@sha256:93dd25194e0d34c4364deda3c907e39049d2023f84f262005359d529e46e0ff9
   rclone/rclone: 1.76.1
@@ -82,7 +82,7 @@ helm_chart_version:
   hermes-agent:
     ref: ghcr.io/jyje/hermes-agent-helm/hermes-agent
     repository: oci://ghcr.io/jyje/hermes-agent-helm
-    version: 1.34.0
+    version: 1.39.0
   homepage:
     ref: jameswynn/homepage
     repository: https://jameswynn.github.io/helm-charts
@@ -134,7 +134,7 @@ helm_chart_version:
   speedtest-exporter:
     ref: truecharts/speedtest-exporter
     repository: oci://oci.trueforge.org/truecharts
-    version: 16.2.0
+    version: 16.4.0
   spark-operator:
     ref: spark-operator/spark-operator
     repository: https://kubeflow.github.io/spark-operator
