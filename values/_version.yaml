@@ -62,7 +62,7 @@ helm_chart_version:
   app-template:
     ref: bjw-s-labs/app-template
     repository: https://bjw-s-labs.github.io/helm-charts
-    version: 5.4.0
+    version: 5.5.2
   cloudnative-pg:
     ref: cnpg/cloudnative-pg
     repository: https://cloudnative-pg.github.io/charts
@@ -78,7 +78,7 @@ helm_chart_version:
   headlamp:
     ref: headlamp/headlamp
     repository: https://kubernetes-sigs.github.io/headlamp
-    version: 0.46.0
+    version: 0.47.0
   hermes-agent:
     ref: ghcr.io/jyje/hermes-agent-helm/hermes-agent
     repository: oci://ghcr.io/jyje/hermes-agent-helm
@@ -90,7 +90,7 @@ helm_chart_version:
   kube-prometheus-stack:
     ref: prometheus-community/kube-prometheus-stack
     repository: https://prometheus-community.github.io/helm-charts
-    version: 96.8.1
+    version: 96.14.2
   litellm-helm:
     ref: ghcr.io/berriai/litellm-helm
     repository: oci://ghcr.io/berriai
@@ -98,7 +98,7 @@ helm_chart_version:
   loki:
     ref: grafana/loki
     repository: https://grafana.github.io/helm-charts
-    version: 7.7.0
+    version: 7.8.0
   n8n:
     ref: 8gears/n8n
     repository: oci://8gears.container-registry.com/library
@@ -106,15 +106,15 @@ helm_chart_version:
   polaris:
     ref: polaris/polaris
     repository: https://downloads.apache.org/polaris/helm-chart
-    version: 1.9.1
+    version: 1.10.0
   ollama:
     ref: ollama/ollama
     repository: https://otwld.github.io/ollama-helm
-    version: 1.98.0
+    version: 1.99.0
   open-webui:
     ref: open-webui/open-webui
     repository: https://helm.openwebui.com
-    version: 18.0.0
+    version: 18.5.0
   promtail:
     ref: grafana/promtail
     repository: https://grafana.github.io/helm-charts
@@ -126,7 +126,7 @@ helm_chart_version:
   robusta:
     ref: robusta/robusta
     repository: https://robusta-charts.storage.googleapis.com
-    version: 0.56.0
+    version: 0.57.0
   # servarr:
   #   ref: datahub-local/servarr
   #   repository: https://datahub-local.github.io/servarr
@@ -150,7 +150,7 @@ helm_chart_version:
   superset:
     ref: superset/superset
     repository: https://apache.github.io/superset
-    version: 0.23.1
+    version: 0.24.0
   sympozium:
     ref: sympozium/sympozium
     repository: https://deploy.sympozium.ai/charts
